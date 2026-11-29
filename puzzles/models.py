@@ -17,10 +17,9 @@ class Goal(models.TextChoices):
 
 
 class LLM(models.TextChoices):
-    OPUS_5 = "claude-opus-5", "Claude Opus 5"
     OPUS_5_5 = "claude-opus-5-5", "Claude Opus 5.5"
-    SONNET_5 = "claude-sonnet-5", "Claude Sonnet 5"
-    FABLE_5_1 = "claude-fable-5-1", "Claude Fable 5.1"
+    SONNET_5_5 = "claude-sonnet-5-5", "Claude Sonnet 5.5"
+    HAIKU_5_5 = "claude-haiku-5-5", "Claude Haiku 5.5"
 
 
 class Effort(models.TextChoices):
@@ -57,7 +56,7 @@ class ChessPuzzleCategory(models.Model):
         null=True, blank=True,
         help_text="For forced mates: puzzles are verified to force mate in exactly this many moves."
     )
-    model = models.CharField(max_length=50, choices=LLM.choices, default=LLM.OPUS_5,
+    model = models.CharField(max_length=50, choices=LLM.choices, default=LLM.OPUS_5_5,
                              help_text="The LLM that generates puzzles, unless the generate command overrides it.")
     effort = models.CharField(max_length=10, choices=Effort.choices, default=Effort.LOW,
                               help_text="How much the LLM thinks per request. More effort costs more tokens.")

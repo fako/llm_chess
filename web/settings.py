@@ -223,5 +223,4 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Puzzle generation
 
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 PUZZLE_GENERATION_DIR = BASE_DIR / "data" / "datagrowth"

@@ -13,7 +13,6 @@ class PuzzlesConfig(AppConfig):
         from datagrowth.registry import DATAGROWTH_REGISTRY, Tag
 
         generation_dir = Path(settings.PUZZLE_GENERATION_DIR)
-        register_defaults("anthropic", {"api_key": settings.ANTHROPIC_API_KEY})
         register_defaults("storage", {
             "directories": {
                 "tmp": str(generation_dir / "tmp"),

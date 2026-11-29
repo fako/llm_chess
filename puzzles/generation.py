@@ -17,9 +17,10 @@ from jinja2.sandbox import SandboxedEnvironment
 from pydantic import BaseModel, ConfigDict, Field
 
 from datagrowth.exceptions import DGHttpError40X, DGHttpError50X
-from vendors.anthropic import AnthropicPromptResource, anthropic_llm_tag
+from datagrowth.registry import DATAGROWTH_REGISTRY, Tag as LLMTag
 
 from puzzles.models import ChessPuzzle, ChessPuzzleCategory, Goal, Perspective
+from puzzles.resources import PuzzlePromptResource
 from puzzles.solver import PuzzleAnalysis, analyse_mate_puzzle, analyse_pin_puzzle, build_pin_tree, build_solution_tree
 from puzzles.tags import Coverage, Tag, balanced_perspective, balanced_tags, detect_tags
 
@@ -81,7 +82,7 @@ class GenerationReport:
             self.tokens[key] = self.tokens.get(key, 0) + value
 
 
-def api_error_message(resource: AnthropicPromptResource) -> str:
+def api_error_message(resource: PuzzlePromptResource) -> str:
     try:
         error = json.loads(resource.result.body)["error"]
         return f"{resource.status} {error['type']}: {error['message']}"
@@ -204,7 +205,7 @@ def generate_puzzles(category: ChessPuzzleCategory | str, count: int, max_reques
             "nonce": uuid4().hex,  # every request is a new request, instead of a cached earlier response
         }
         report.requests += 1
-        resource = AnthropicPromptResource(llm=anthropic_llm_tag(model))
+        resource = PuzzlePromptResource(llm=LLMTag(category="llm", value=f"anthropic/{model}"))
         try:
             resource = resource.extract(GENERATION_TEMPLATE, PuzzleProposals, context=context,
                                         options={"max_tokens": MAX_TOKENS, "effort": effort})
@@ -234,7 +235,7 @@ def generate_puzzles(category: ChessPuzzleCategory | str, count: int, max_reques
                 continue
             result.model = model
             result.effort = effort
-            result.generation["served_by"] = resource.served_by  # differs from model after a fallback
+            result.generation["served_by"] = DATAGROWTH_REGISTRY.get_llm(resource.llm).identifier
             result.generation["resource"] = str(resource.signature.hash) if resource.signature else None
             result.generation["requested_tags"] = [tag.slug for tag in request_tags]
             result.generation["manual_tags"] = manual_tags(tags)

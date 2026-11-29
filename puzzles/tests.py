@@ -1,3 +1,4 @@
+import json
 import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -11,9 +12,12 @@ from PIL import Image
 
 from accounts.models import User
 from datagrowth.exceptions import DGHttpError40X
+from datagrowth.registry import Tag as LLMTag
 from puzzles import engine, previews
-from puzzles.generation import PuzzleProposal, PuzzleProposals, Rejection, generate_puzzles, verify_proposal
-from puzzles.models import ChessPuzzle, ChessPuzzleCategory, UserChessPuzzle
+from puzzles.generation import (GENERATION_TEMPLATE, MAX_TOKENS, PuzzleProposal, PuzzleProposals, Rejection,
+                                generate_puzzles, verify_proposal)
+from puzzles.models import LLM, ChessPuzzle, ChessPuzzleCategory, UserChessPuzzle
+from puzzles.resources import PuzzlePromptResource
 from puzzles.solver import analyse_mate_puzzle, build_solution_tree
 from puzzles.tags import TAGS, Coverage, Kind, balanced_tags, parse_tags
 
@@ -98,11 +102,10 @@ class TestVerifyProposal(TestCase):
 
 class FakeResource:
     """
-    Stands in for AnthropicPromptResource, so tests don't make requests.
+    Stands in for PuzzlePromptResource, so tests don't make requests.
     """
     status = 200
     success = True
-    served_by = "claude-opus-5"
     signature = None
     result = None
 
@@ -133,7 +136,7 @@ class FakeResource:
 
 class TestGeneratePuzzles(TestCase):
 
-    @patch("puzzles.generation.AnthropicPromptResource", FakeResource)
+    @patch("puzzles.generation.PuzzlePromptResource", FakeResource)
     def test_generate_puzzles(self):
         report = generate_puzzles("mate-in-2", 2)
         self.assertEqual(report.requests, 1)
@@ -142,23 +145,36 @@ class TestGeneratePuzzles(TestCase):
         self.assertEqual(report.tokens["total"], 30)
         self.assertEqual(ChessPuzzle.objects.count(), 2)
         puzzle = ChessPuzzle.objects.get(fen=CHECKING_KEY)
-        self.assertEqual(puzzle.generation["served_by"], "claude-opus-5")
         self.assertEqual((puzzle.model, puzzle.effort), ("claude-opus-5-5", "high"))
+        self.assertEqual(puzzle.generation["served_by"], "claude-opus-5-5")
 
-    @patch("puzzles.generation.AnthropicPromptResource", FakeResource)
+    @patch("puzzles.generation.PuzzlePromptResource", FakeResource)
     def test_model_and_effort(self):
         FakeResource.requests = []
         report = generate_puzzles("mate-in-3", 1, max_requests=1)
         self.assertEqual((report.model, report.effort), ("claude-opus-5-5", "high"), "category defaults")
-        generate_puzzles("mate-in-2", 1, model="claude-sonnet-5", effort="medium")
+        generate_puzzles("mate-in-2", 1, model="claude-sonnet-5-5", effort="medium")
         self.assertEqual(FakeResource.requests, [
             ("anthropic/claude-opus-5-5", "high"),
-            ("anthropic/claude-sonnet-5", "medium"),
+            ("anthropic/claude-sonnet-5-5", "medium"),
         ])
         puzzle = ChessPuzzle.objects.get(category__slug="mate-in-2")
-        self.assertEqual((puzzle.model, puzzle.effort), ("claude-sonnet-5", "medium"), "command overrides")
+        self.assertEqual((puzzle.model, puzzle.effort), ("claude-sonnet-5-5", "medium"), "command overrides")
 
-    @patch("puzzles.generation.AnthropicPromptResource", FakeResource)
+    def test_every_model_has_a_definition(self):
+        context = {"prompt": "Compose a puzzle.", "count": 1, "tags": [], "perspective": None,
+                   "excluded_positions": [], "nonce": "nonce"}
+        for model in LLM.values:
+            resource = PuzzlePromptResource(llm=LLMTag(category="llm", value=f"anthropic/{model}"))
+            self.assertIsNotNone(resource._storage, "generations are kept on disk")
+            signature = resource.prepare_extract(GENERATION_TEMPLATE, PuzzleProposals, context=context,
+                                                 options={"max_tokens": MAX_TOKENS, "effort": "high"})
+            data = json.loads(signature.get_data())
+            self.assertEqual((data["model"], data["max_tokens"]), (model, MAX_TOKENS))
+            self.assertEqual(data["output_config"]["effort"], "high")
+            self.assertEqual(data["output_config"]["format"]["type"], "json_schema")
+
+    @patch("puzzles.generation.PuzzlePromptResource", FakeResource)
     def test_stops_at_max_requests(self):
         report = generate_puzzles("mate-in-2", 5, max_requests=2)
         self.assertEqual(report.requests, 2)
@@ -508,7 +524,7 @@ class TestTags(TestCase):
         self.assertEqual(material.kind, Kind.MATERIAL)
         self.assertNotEqual(other.kind, Kind.MATERIAL)
 
-    @patch("puzzles.generation.AnthropicPromptResource", FakeResource)
+    @patch("puzzles.generation.PuzzlePromptResource", FakeResource)
     def test_generation_asks_for_tags(self):
         FakeResource.contexts = []
         report = generate_puzzles("mate-in-2", 1, tags=parse_tags(
@@ -533,7 +549,7 @@ class TestTags(TestCase):
         self.assertEqual(requested[0], "few-pieces")
         self.assertNotEqual(TAGS[requested[1]].kind, Kind.MATERIAL)
 
-    @patch("puzzles.generation.AnthropicPromptResource", FakeResource)
+    @patch("puzzles.generation.PuzzlePromptResource", FakeResource)
     def test_command_tops_up(self):
         FakeResource.contexts = []
         for _ in range(2):
@@ -542,7 +558,7 @@ class TestTags(TestCase):
         call_command("generate_puzzles", "mate-in-2", "2", "--tags", "few-pieces", "--top-up", stdout=StringIO())
         self.assertEqual(ChessPuzzle.objects.count(), 2)
 
-    @patch("puzzles.generation.AnthropicPromptResource")
+    @patch("puzzles.generation.PuzzlePromptResource")
     def test_command_fails_when_the_api_refuses(self, resource):
         refused = FakeResource()
         refused.status = 400

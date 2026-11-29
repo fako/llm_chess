@@ -22,7 +22,7 @@
         }
     },
     "environment": [
-        "ANTHROPIC_API_KEY"
+        "DATAGROWTH_ANTHROPIC_API_KEY"
     ],
     "command_sets": {
         "statics": [
