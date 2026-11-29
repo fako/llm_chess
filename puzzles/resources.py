@@ -9,10 +9,11 @@ import datagrowth.resources.storage.file_system  # noqa: F401 registers the file
 from datagrowth.vendors.anthropic.resources import AnthropicPromptResource
 
 
-# Thinking counts towards the output tokens and at roughly 100 tokens per second a generation of 64k output tokens
-# takes about 11 minutes. That is beyond the timeout of the extractor that Datagrowth uses for LLMs.
+# Thinking counts towards the output tokens and at roughly 95 tokens per second a generation of 96k output tokens
+# (MAX_TOKENS in puzzles.generation) takes about 17 minutes. That is far beyond the timeout of the extractor that
+# Datagrowth uses for LLMs.
 puzzles_extractor = Tag(category="extractor", value="requests_puzzles")
-DATAGROWTH_REGISTRY.register_extractor(puzzles_extractor, RequestsExtractor, config={"timeout": 1200})
+DATAGROWTH_REGISTRY.register_extractor(puzzles_extractor, RequestsExtractor, config={"timeout": 1800})
 
 
 class PuzzlePromptResource(AnthropicPromptResource):

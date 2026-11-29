@@ -31,8 +31,8 @@ logger = logging.getLogger(__name__)
 GENERATION_TEMPLATE = "puzzles/generate_puzzles.json.tpl"
 MAX_BATCH_SIZE = 5
 MAX_EXCLUDED_POSITIONS = 100
-# Thinking counts towards the output tokens. On high effort mates in 2 and 3 easily think for more than 32k tokens.
-MAX_TOKENS = 64_000
+# Thinking counts towards the output tokens. On high effort mates in 3 easily think for more than 60k tokens.
+MAX_TOKENS = 96_000
 
 
 class PuzzleProposal(BaseModel):
