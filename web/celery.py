@@ -22,7 +22,6 @@ app.conf.update(
     result_backend=os.environ.get("CELERY_RESULT_BACKEND", "redis://redis:6379/0"),
     task_default_queue="llm_chess",
     task_track_started=True,
-    timezone="UTC",
      # Crontab schedules below are read in this timezone.
     timezone="UTC",
     # Periodic tasks, queued by beat. Each entry goes to task_default_queue unless its "options" name
