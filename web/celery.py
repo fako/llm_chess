@@ -5,6 +5,7 @@ A CeleryRuntime runs this with `celery --app web worker`, which imports
 web/__init__.py and picks up the app exported there.
 """
 import os
+from pathlib import Path
 
 from celery import Celery
 
