@@ -33,6 +33,7 @@ locale/**/*.mo
 staticfiles/
 media/
 data/
+.celerybeat-schedule*
 
 # Node exclusions
 node_modules/

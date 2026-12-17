@@ -9,6 +9,8 @@ import os
 from celery import Celery
 
 
+HOME_DIR = Path(__file__).resolve().parent.parent
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "web.settings")
 
 app = Celery("llm_chess")
@@ -21,6 +23,14 @@ app.conf.update(
     task_default_queue="llm_chess",
     task_track_started=True,
     timezone="UTC",
+     # Crontab schedules below are read in this timezone.
+    timezone="UTC",
+    # Periodic tasks, queued by beat. Each entry goes to task_default_queue unless its "options" name
+    # another queue, and the worker has to consume whichever queue that is.
+    beat_schedule={},
+    # Beat remembers when each entry last ran in this file. An absolute path in the home directory, so
+    # it does not depend on where the process starts and needs no directory to be created first.
+    beat_schedule_filename=str(HOME_DIR / ".celerybeat-schedule"),
 )
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()

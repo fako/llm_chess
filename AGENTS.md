@@ -16,7 +16,7 @@ You are not required to use the full stack, but when picking a tool make sure th
 
 ## Python environment
 
-This workspace uses `venv` as the project virtual environment. Keep Python dependencies in `pyproject.toml`, then ask your human to `invoke runtimes.install --workspace-module={{ workspace.module }} --name=<runtime>` from the control repository or run the equivalent inside this workspace:
+This workspace uses `venv` as the project virtual environment. Keep Python dependencies in `pyproject.toml`, then ask your human to `invoke runtimes.install llm_chess <runtime>` from the control repository or run the equivalent inside this workspace:
 
 ```bash
 python3 -m venv venv --copies --upgrade-deps
@@ -35,7 +35,7 @@ Static files are gathered through collectstatic and end up in staticfiles/
 | `name`, `module` | The project's human name and the module it proposes to run under |
 | `repository` | The SSH URL of the git remote, for example `git@github.com:owner/project.git` |
 | `branch` | The branch installations follow, or `null` for the remote's default |
-| `runtimes` | One entry per process: `type` (`django`, `celery`), `module` (the Python package), `primary` (answers to the project's own name), `expose` (a label that makes another runtime reachable as `<label>-{{ workspace.slug }}.<zone>`) and `configuration` for the rest, such as `{"workers": 4}` or `{"queues": ["default"]}` |
+| `runtimes` | One entry per process: `type` (`django`, `celery`), `module` (the Python package), `primary` (answers to the project's own name), `expose` (a label that makes another runtime reachable as `<label>-llm-chess.<zone>`) and `configuration` for the rest, such as `{"workers": 4}`, `{"queues": ["default"]}` or `{"beat": true}` for a `celery` runtime that also runs scheduled tasks |
 | `environment` | Names of the environment variables the project needs set, without values. `configure` asks for each one the installation has no value for yet; an empty answer is a value too. Install and deploy never wait for them, so the project has to cope with one being empty. Leave out what the installation sets itself, such as `DJANGO_SECRET_KEY`, `POSTGRES_*`, `EMAIL_*` and `PUBLIC_*` |
 | `command_sets` | Named lists of shell commands, run in the home directory with the virtualenv and `.env` loaded. They may ask for input |
 | `file_storages` | Directories in the home directory that hold files which are data rather than code, such as `["media"]` for uploads in Django's `MEDIA_ROOT`. Backups archive them next to the databases, and restoring a backup or syncing with production's data brings them back. Paths are relative to the home directory, and no part may start with a dot. Keep them out of git, and keep files that can be regenerated, such as `staticfiles/`, out of them |
@@ -47,23 +47,15 @@ A hook takes one command set name or a list of names. For example, asset buildin
 
 After a sync with data nothing serves until the runtimes restart, so that timing problem does not exist there: naming the "migration" command set in `post_data` is the usual choice. Data hooks never run in production.
 
-Adding, removing or renaming a runtime or an exposure changes how the project is set up, and needs your human to run `invoke workspaces.configure` on every installation. Changes to command sets and hooks go out with a normal deploy.
+Adding, removing or renaming a runtime or an exposure, or changing a runtime's configuration, changes how the project is set up, and needs your human to run `invoke workspace.configure` on every installation. Changes to command sets and hooks go out with a normal deploy.
 
-### When a change takes effect
+## Scheduled tasks
 
-Editing `workspace.json` does not change what runs. The installation keeps its own record of the runtimes, and only `invoke workspaces.configure --workspace-module={{ workspace.module }}` copies the file into that record and restarts what changed. So there are two kinds of change:
+Periodic work runs through Celery beat. Beat is not a runtime of its own: a `celery` runtime runs it inside its worker when its configuration in `workspace.json` holds `{"beat": true}`. Do not start beat any other way, such as with a bootstep of your own. Like any change to a runtime's configuration, turning beat on needs your human to run `invoke workspace.configure`. Write the schedule in `beat_schedule` in the Celery app module (`web/celery.py` when the project was scaffolded with Celery), or in `CELERY_BEAT_SCHEDULE` in the settings, which replaces it entirely.
 
-* **Needs configure:** anything under `runtimes`, which is adding, removing or renaming a runtime as well as changing any field of one (`type`, `module`, `primary`, `expose` or `configuration`), and changes to `name`, `repository` or `branch`. Until your human runs configure, the hub keeps running the old setup, and making a release is refused, because the production server would get a setup the hub never ran.
-* **Goes out with a deploy:** `command_sets` and the hooks. These are read from the file each time they are used.
-* **Nothing applies it:** `environment` only tells your human which variables to set. When you add one, tell them its name and what its value should be, so they can put it in the `.env` of every installation.
-
-When you make a change that needs configure:
-
-1. Commit `workspace.json` and push it. Configure reads the file as it is on disk, but a release reads the committed one, so leave no uncommitted edits to it behind.
-2. Tell your human exactly what changed and ask them to run `invoke workspaces.configure --workspace-module={{ workspace.module }}`. If the new setup needs new code or dependencies, they should deploy as well.
-3. Check that the project still works on the hub before anyone makes a release.
-
-Configure is safe to run again and again: ports, domains and existing `.env` values are kept, and only runtimes whose configuration changed are restarted. Only removing a runtime, or changing its `type`, is destructive: that runtime is deleted, and a type change creates it again with a new port.
+* **Beat stops whenever its worker stops.** Restarting, redeploying or stopping that worker stops scheduling too. A task that fell due in the meantime is not run once for every time it was missed: it runs once, late, when the worker is back. Write scheduled tasks so that a late run catches up on all the work that is waiting, rather than assuming it runs exactly on schedule.
+* **Scheduled tasks go to the workspace's default queue, `llm_chess`.** That is also the queue a worker without `queues` consumes. Give a worker `queues` and the list has to include that queue, or the queue an entry names in its `"options"`. Otherwise scheduled tasks wait in Redis and nothing ever runs them.
+* **Crontab times are UTC**, because the Celery app sets `timezone="UTC"`.
 
 ## Sending email
 
@@ -84,7 +76,7 @@ The installation gives this workspace an SMTP server to send email through. It i
 
 ## How domains resolve
 
-The installation decides the names this project is reached by, and they differ per installation. Never write a domain, zone or scheme into code or settings: read them from the environment the installation gives the runtimes it starts.
+The installation decides the names this project is reached by, and they differ per installation. Never write a domain, zone or scheme into code or settings: read them from the environment the installation gives the runtimes it starts. Your shell gets the primary runtime's values too, so commands you run see what the web runtime sees.
 
 | Variable | Given to | Holds | Use it for |
 |---|---|---|---|
@@ -92,8 +84,8 @@ The installation decides the names this project is reached by, and they differ p
 | `PUBLIC_HOSTS` | web runtimes | every public name of that runtime, comma-separated | `ALLOWED_HOSTS` |
 | `PUBLIC_ORIGINS` | web runtimes | the same names with their scheme, comma-separated | `CSRF_TRUSTED_ORIGINS` |
 
-* **They only hold public names.** Add `127.0.0.1` and `.localhost` to `ALLOWED_HOSTS` yourself. That covers the internal `chess.<runtime>.localhost` name the `/r/` router below uses.
+* **They only hold public names.** Add `127.0.0.1` and `.localhost` to `ALLOWED_HOSTS` yourself. That covers the internal `llm-chess.<runtime>.localhost` name the `/r/` router below uses.
 * **`PUBLIC_URL` is absent while no runtime is primary**, so code that builds absolute URLs has to handle that.
-* **Another container** n8n, or another workspace's runtime uses `http://runtimes.workspaces:7000/r/chess/<runtime>/`. The workspace and runtime travel in the path, not the hostname, so only that one name has to resolve. It is the same address on every installation, so use it in anything that might move, such as workflows.
-* **Never call `chess.localhost` from inside a container.** It does resolve, to the *calling* container's own loopback, so the mistake surfaces as a refused connection rather than an unknown host. This is the confusing one.
+* **Another container** (n8n, or another workspace's runtime) reaches a runtime at `http://runtimes.workspaces:7000/r/llm-chess/<runtime>/`. This address is the same on every installation, so it needs no variable. Use it in anything that might move, such as workflows.
+* **Never call `llm-chess.localhost` from inside a container.** It resolves to the *calling* container's own loopback, so the mistake shows up as a refused connection rather than an unknown host.
 * **Names are management's.** Do not hand-write nginx server blocks: they are generated and will be overwritten on the next `invoke runtimes.apply`.
