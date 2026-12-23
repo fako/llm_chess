@@ -6,7 +6,42 @@
         "workbench.tree.indent": 16,
         "files.exclude": {
             "**/__pycache__": true,
-            "**/.pytest_cache": true
+            "**/.pytest_cache": true,
+            ".ssh": true,
+			".npm": true,
+			".bash*": true,
+            ".viminfo": true,
+            ".profile": true,
+            ".lesshst": true,
+            ".python_history": true,
+            ".ipython": true,
+			".wget-hsts": true,
+            "*.egg-info": true,
+			".vscode-server": true,
+			".cache": true
+        },
+		"files.associations": {
+    		"*.htmx": "jinja-html"
+  		},
+        "extensions": {
+        	"recommendations": [
+            	"samuelcolvin.jinjahtml"
+        	]
+    	},
+        "files.watcherExclude": {
+            "**/.git/objects/**": true,
+            "**/.git/subtree-cache/**": true,
+            "**/__pycache__/**": true,
+            "**/node_modules/**": true,
+            "venv/**": true,
+            "staticfiles/**": true,
+            "data/**": true,
+            ".claude/**": true,
+            ".claude.json": true,
+            ".cache/**": true,
+            ".vscode-server/**": true,
+            ".npm/**": true,
+            ".dotnet/**": true
         }
     },
 	"folders": [
