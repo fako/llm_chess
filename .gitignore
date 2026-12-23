@@ -10,6 +10,7 @@
 .viminfo
 .psql_history
 .npm
+.python_history
 .wget-hsts
 
 # IDE exclusions
