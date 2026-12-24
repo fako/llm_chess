@@ -7,28 +7,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(Path("/workspaces/secrets/llm_chess/.env"))
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-DEBUG = os.environ.get("DJANGO_DEBUG", "false").strip().lower() in ("1", "true", "yes", "on")
-ALLOWED_HOSTS = [
-    "127.0.0.1",
-    # The leading dot matches the domain and every subdomain, which covers both names this runtime
-    # answers to: "llm-chess.localhost" from a browser on the host, and
-    # "llm-chess.<runtime>.localhost" from another container through the /r/ router.
-    # Real domains are added to the runtime's `domains` through management, and belong here too.
-    ".localhost",
-    "llm-chess.moko.local",
-    "chess.fakoberkers.nl",
-    "chess.leo65.fakoberkers.nl",
-]
-CSRF_TRUSTED_ORIGINS = [
-    "http://llm-chess.localhost:7000",
-    "http://llm-chess.moko.local",
-    "http://llm-chess.moko.local:7000",
-    "https://chess.fakoberkers.nl",
-    "http://chess.leo65.fakoberkers.nl",
-]
+
+def env_list(name: str) -> list[str]:
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
+
+
+DEBUG = os.environ.get("DJANGO_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is off.")
+    SECRET_KEY = "django-insecure-local-development-only"
+
+# The installation provides the public names. The internal router reaches this runtime through
+# datagrowth-django.<runtime>.localhost, which ".localhost" covers.
+ALLOWED_HOSTS = env_list("PUBLIC_HOSTS") + ["127.0.0.1", ".localhost"]
+CSRF_TRUSTED_ORIGINS = env_list("PUBLIC_ORIGINS")
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 USE_X_FORWARDED_HOST = True
 USE_X_FORWARDED_PORT = True
+
 # The edge tells through X-Forwarded-Proto whether a visitor came in over https, so links in emails get that scheme
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
