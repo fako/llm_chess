@@ -51,7 +51,9 @@
           </summary>
           <nav class="card absolute right-0 z-50 mt-2 w-56 overflow-hidden py-1">
             <a href="{{ url('puzzles:home') }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.puzzles") }}</a>
-            <a href="{{ url('games:index') }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.games") }}</a>
+            {% if waffle.flag("games") %}
+              <a href="{{ url('games:index') }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.games") }}</a>
+            {% endif %}
             {% if request.user.is_authenticated %}
               <a href="{{ url('accounts:profile') }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.my_results") }}</a>
               <form method="post" action="{{ url('accounts:logout') }}" class="border-t border-line">

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from social_core.actions import do_complete
 from social_django.utils import load_backend, load_strategy
 from social_django.views import _do_login
+from waffle import flag_is_active
 
 from accounts.forms import EmailPreferencesForm, SignupForm
 from games.stats import game_stats
@@ -87,7 +88,7 @@ def profile(request: HttpRequest) -> HttpResponse:
         "categories": categories,
         "recent": solved.select_related("puzzle", "puzzle__category").order_by("-solved_at")[:10],
         "email_form": EmailPreferencesForm(instance=request.user),
-        "game_stats": game_stats(request.user),
+        "game_stats": game_stats(request.user) if flag_is_active(request, "games") else None,
     })
 
 

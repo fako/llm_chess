@@ -67,7 +67,8 @@ def absolute_url(request, path: str) -> str:
 def environment(**options):
     options["loader"] = HtmxLoader()
     options.setdefault("autoescape", True)
-    options["extensions"] = [*options.get("extensions", []), "jinja2.ext.i18n"]
+    options["extensions"] = [*options.get("extensions", []), "jinja2.ext.i18n",
+                             "waffle.jinja.WaffleExtension"]
     env = Environment(**options)
     # Newstyle gettext formats variables into messages: _("profile.title", name=username) and escapes them.
     # A literal percent sign in a message has to be written as %% because of this.

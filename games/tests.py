@@ -7,6 +7,7 @@ import chess
 from django.conf import settings
 from django.test import TestCase
 from django.utils import timezone
+from waffle.testutils import override_flag
 
 from accounts.models import User
 from games import analysis, play
@@ -321,6 +322,18 @@ class TestViews(TestCase):
         response = self.client.get(f"/en/games/{game.pk}/review/?ply=0")
         self.assertContains(response, "The starting position")
 
+    def test_hidden_without_flag(self, delay):
+        for path in ("/en/", "/en/accounts/profile/"):
+            response = self.client.get(path)
+            self.assertNotContains(response, "/games/")
+            self.assertNotContains(response, "Longest win streak")
+        self.assertEqual(self.client.get("/en/games/").status_code, 200, "people with a link may still play")
+
+    def test_superusers_see_games(self, delay):
+        self.client.force_login(User.objects.create_superuser("admin", password="secret-password"))
+        self.assertContains(self.client.get("/en/"), 'href="/en/games/"')
+
+    @override_flag("games", active=True)
     def test_profile_and_menu(self, delay):
         response = self.client.get("/en/accounts/profile/")
         self.assertContains(response, "0/0")

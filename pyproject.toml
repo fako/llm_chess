@@ -20,6 +20,7 @@ dependencies = [
     "lxml==6.2.0",
     "chess==1.11.2",
     "django-htmx==1.26.0",
+    "django-waffle==6.0.0",
     "social-auth-app-django==8.1.0",
     "pillow==13.0.0",
 ]

@@ -20,20 +20,22 @@
       {% endfor %}
     </div>
 
-    <section class="space-y-3">
-      <h2 class="font-serif text-xl">{{ _("accounts.profile.games") }}</h2>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="card p-4">
-          <div class="text-2xl font-semibold text-walnut">{{ game_stats.won }}/{{ game_stats.played }}</div>
-          <div class="text-xs text-muted">{{ _("accounts.profile.win_rate") }}</div>
+    {% if game_stats %}
+      <section class="space-y-3">
+        <h2 class="font-serif text-xl">{{ _("accounts.profile.games") }}</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="card p-4">
+            <div class="text-2xl font-semibold text-walnut">{{ game_stats.won }}/{{ game_stats.played }}</div>
+            <div class="text-xs text-muted">{{ _("accounts.profile.win_rate") }}</div>
+          </div>
+          <div class="card p-4">
+            <div class="text-2xl font-semibold text-walnut">{{ game_stats.win_streak }}</div>
+            <div class="text-xs text-muted">{{ _("accounts.profile.win_streak") }}</div>
+          </div>
         </div>
-        <div class="card p-4">
-          <div class="text-2xl font-semibold text-walnut">{{ game_stats.win_streak }}</div>
-          <div class="text-xs text-muted">{{ _("accounts.profile.win_streak") }}</div>
-        </div>
-      </div>
-      <p class="text-xs text-muted">{{ _("accounts.profile.games_note") }}</p>
-    </section>
+        <p class="text-xs text-muted">{{ _("accounts.profile.games_note") }}</p>
+      </section>
+    {% endif %}
 
     <section class="space-y-3">
       <h2 class="font-serif text-xl">{{ _("accounts.profile.by_category") }}</h2>

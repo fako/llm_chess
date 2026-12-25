@@ -55,7 +55,6 @@ class TestLogin(TestCase):
         response = self.client.get("/en/")
         self.assertContains(response, "My results")
         self.assertContains(response, "Puzzles")
-        self.assertContains(response, "Games")
         self.assertContains(response, "Sign out")
         response = self.client.post("/en/accounts/logout/")
         self.assertRedirects(response, "/en/accounts/login/")
