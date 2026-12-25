@@ -1,0 +1,64 @@
+{% from "games/partials/board.htmx" import chessboard, game_title, game_info, result_text, steps, move_list %}
+{% set game_url = url('games:game', kwargs={'pk': game.pk}) %}
+<div id="game" class="space-y-4" data-board-root
+     data-phase="{{ 'move' if can_move else 'wait' }}"
+     data-color="{{ game.turn }}"
+     data-move-url="{{ url('games:move', kwargs={'pk': game.pk}) }}"
+     data-legal='{{ legal_moves|tojson }}'
+     data-labels='{{ {"promote": _("puzzles.board.promote_to"), "q": _("puzzles.board.queen"),
+                      "r": _("puzzles.board.rook"), "b": _("puzzles.board.bishop"),
+                      "n": _("puzzles.board.knight")}|tojson }}'>
+
+  <div>
+    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game) }}</h1>
+    <p class="text-sm text-muted">
+      {{ game_info(game) }} ·
+      {% if game.is_active %}
+        <span class="mr-1 inline-block h-3 w-3 rounded-full border border-ink/40 align-[-1px]
+                     {{ 'bg-white' if game.turn == 'white' else 'bg-ink' }}"></span>
+        {{- _("games.game.white_to_move") if game.turn == 'white' else _("games.game.black_to_move") -}}
+        {%- if is_check %} · {{ _("games.game.check") }}{% endif %}
+        {%- if not is_to_move %} · {{ _("games.game.waiting") }}{% endif %}
+      {% else %}
+        {{ result_text(game) }}
+      {% endif %}
+    </p>
+  </div>
+
+  {% if error %}
+    <p class="rounded-lg bg-brick/10 px-3 py-2 text-center text-sm text-brick">{{ _(error) }}</p>
+  {% endif %}
+
+  {{ chessboard(squares) }}
+
+  {# The step buttons in the middle, the menu on the right, and an empty column on the left to keep them centred #}
+  <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+    <div></div>
+    {{ steps(game_url, "game", ply, last_ply) }}
+    <div class="flex justify-end">
+      {% if game.is_active %}
+        <details class="menu relative">
+          <summary class="btn-secondary btn-sm w-10 cursor-pointer list-none px-0 [&::-webkit-details-marker]:hidden"
+                   aria-label="{{ _('games.game.more') }}" title="{{ _('games.game.more') }}">…</summary>
+          <div class="card absolute right-0 z-40 mt-2 w-48 overflow-hidden py-1">
+            <button type="button" class="block w-full px-4 py-3 text-left hover:bg-paper"
+                    onclick="this.closest('details').removeAttribute('open'); document.getElementById('resign-dialog').showModal()">
+              {{ _("games.game.resign") }}
+            </button>
+          </div>
+        </details>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if ply < last_ply and game.is_active %}
+    <a href="{{ game_url }}" hx-get="{{ game_url }}" hx-target="#game" hx-swap="outerHTML" hx-push-url="true"
+       class="block rounded-lg bg-sage/15 px-3 py-2 text-center text-sm text-ink hover:bg-sage/25">{{ _("games.game.back_to_latest") }}</a>
+  {% endif %}
+
+  {% if not game.is_active %}
+    <a href="{{ url('games:review', kwargs={'pk': game.pk}) }}" class="btn-primary w-full">{{ _("games.game.review") }}</a>
+  {% endif %}
+
+  {{ move_list(move_rows, game_url, "game", ply, last_ply) }}
+</div>

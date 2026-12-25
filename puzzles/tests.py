@@ -350,7 +350,7 @@ class TestViews(EngineTestCase):
         self.assertContains(response, '<meta property="og:title" content="Quiet king walk">')
         self.assertContains(response, '<meta property="og:description" content="White to play and mate in 2">')
         self.assertContains(response, '<meta name="description" content="White to play and mate in 2">')
-        self.assertContains(response, "<title>Quiet king walk · Chess puzzles</title>")
+        self.assertContains(response, "<title>Quiet king walk · Chess Fun</title>")
         response = self.client.get(f"/nl/puzzles/{self.puzzle.pk}/", headers={"HX-Request": "true"})
         self.assertContains(response, 'data-share-title="Stille koningswandeling"', msg_prefix="also after a move")
         self.assertContains(response, 'data-share-text="Wit speelt en geeft mat in 2"')

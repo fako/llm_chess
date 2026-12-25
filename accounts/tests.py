@@ -54,7 +54,8 @@ class TestLogin(TestCase):
         self.client.force_login(self.user)
         response = self.client.get("/en/")
         self.assertContains(response, "My results")
-        self.assertContains(response, "More puzzles")
+        self.assertContains(response, "Puzzles")
+        self.assertContains(response, "Games")
         self.assertContains(response, "Sign out")
         response = self.client.post("/en/accounts/logout/")
         self.assertRedirects(response, "/en/accounts/login/")
@@ -80,7 +81,7 @@ class TestSignup(TestCase):
     @override_settings(SOCIAL_AUTH_USERNAME_FORCE_EMAIL_VALIDATION=False)
     def test_signup_with_email_opt_in_and_next(self):
         response = self.client.get("/en/accounts/signup/?next=/en/puzzles/1/")
-        self.assertContains(response, "Send me promotional emails from Chess puzzles")
+        self.assertContains(response, "Send me promotional emails from Chess Fun")
         self.assertContains(response, 'name="email_opt_in" class="mt-0.5 h-5 w-5 shrink-0 accent-walnut" '
                                       'id="id_email_opt_in" checked', msg_prefix="the box is ticked at signup")
         self.assertContains(response, 'href="/en/accounts/login/?next=%2Fen%2Fpuzzles%2F1%2F"')
@@ -119,7 +120,7 @@ class TestSignup(TestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["newcomer@example.com"])
-        self.assertTrue(mail.outbox[0].body.endswith("Kind regards,\n\nChess puzzles\n"))
+        self.assertTrue(mail.outbox[0].body.endswith("Kind regards,\n\nChess Fun\n"))
         link = re.search(r"https://chess\.example\.com(/\S+)", mail.outbox[0].body).group(1)
         self.assertNotIn("a-long-passphrase-42", str(Partial.objects.get().data), "no plain passwords are stored")
 
@@ -173,9 +174,9 @@ class TestPasswordReset(TestCase):
         base, link = self.request_link(host="internal.localhost")
         self.assertEqual(base, "https://chess.example.com", "links point at PUBLIC_URL, not the host of the request")
         message = mail.outbox[0]
-        self.assertEqual(message.subject, "Reset your password for Chess puzzles")
+        self.assertEqual(message.subject, "Reset your password for Chess Fun")
         self.assertIn("Hi solver,", message.body)
-        self.assertTrue(message.body.endswith("Kind regards,\n\nChess puzzles\n"))
+        self.assertTrue(message.body.endswith("Kind regards,\n\nChess Fun\n"))
         self.assertEqual(parseaddr(message.from_email), ("Fako Berkers", "noreply@mail.fakoberkers.nl"))
         self.assertNotIn("&#", message.body, "the plain text mail is not HTML escaped")
 
@@ -198,8 +199,8 @@ class TestPasswordReset(TestCase):
         base, link = self.request_link("nl", host="testserver", x_forwarded_proto="https")
         self.assertEqual(base, "https://testserver", "links follow the host and the scheme the edge reports")
         self.assertTrue(link.startswith("/nl/accounts/password/reset/"))
-        self.assertEqual(mail.outbox[0].subject, "Herstel je wachtwoord voor Schaakpuzzeltjes")
-        self.assertTrue(mail.outbox[0].body.endswith("Met vriendelijke groet,\n\nSchaakpuzzeltjes\n"))
+        self.assertEqual(mail.outbox[0].subject, "Herstel je wachtwoord voor Schaak Plezier")
+        self.assertTrue(mail.outbox[0].body.endswith("Met vriendelijke groet,\n\nSchaak Plezier\n"))
 
     def test_unknown_email_sends_nothing(self):
         response = self.client.post("/en/accounts/password/reset/", {"email": "nobody@example.com"})
@@ -232,7 +233,7 @@ class TestProfile(TestCase):
     def test_email_opt_in(self):
         response = self.client.get("/en/accounts/profile/")
         self.assertContains(response, 'hx-post="/en/accounts/profile/email/"')
-        self.assertContains(response, "Send me promotional emails from Chess puzzles")
+        self.assertContains(response, "Send me promotional emails from Chess Fun")
         self.assertNotContains(response, " checked", msg_prefix="the profile shows the stored choice")
         response = self.client.post("/en/accounts/profile/email/", {"email_opt_in": "on"},
                                     headers={"HX-Request": "true"})

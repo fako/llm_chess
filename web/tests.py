@@ -65,11 +65,11 @@ class TestTranslations(TestCase):
 
     def test_link_preview(self):
         response = self.client.get("/nl/accounts/login/", headers={"Host": "testserver", "X-Forwarded-Proto": "https"})
-        self.assertContains(response, '<meta property="og:title" content="Schaakpuzzeltjes">')
+        self.assertContains(response, '<meta property="og:title" content="Schaak Plezier">')
         self.assertContains(response, 'content="Gratis schaakpuzzels van allerlei soorten"')
         self.assertContains(response, 'content="https://testserver/static/img/promo.')
         response = self.client.get("/en/accounts/login/")
-        self.assertContains(response, '<meta property="og:title" content="Chess puzzles">')
+        self.assertContains(response, '<meta property="og:title" content="Chess Fun">')
         self.assertContains(response, 'content="Free chess puzzles of many kinds"')
         self.assertContains(response, 'content="http://testserver/en/accounts/login/"')
 

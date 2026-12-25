@@ -39,3 +39,6 @@ data/
 # Node exclusions
 node_modules/
 
+
+# Downloaded tools, like Stockfish (invoke games.install-engine)
+bin/

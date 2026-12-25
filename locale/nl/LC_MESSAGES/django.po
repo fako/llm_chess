@@ -6,7 +6,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "site.name"
-msgstr "Schaakpuzzeltjes"
+msgstr "Schaak Plezier"
 
 msgid "site.description"
 msgstr "Gratis schaakpuzzels van allerlei soorten"
@@ -14,8 +14,8 @@ msgstr "Gratis schaakpuzzels van allerlei soorten"
 msgid "web.menu.label"
 msgstr "Menu"
 
-msgid "web.menu.more_puzzles"
-msgstr "Meer puzzels"
+msgid "web.menu.puzzles"
+msgstr "Puzzels"
 
 msgid "web.menu.my_results"
 msgstr "Mijn resultaten"
@@ -171,22 +171,22 @@ msgid "accounts.profile.recently_solved"
 msgstr "Recent opgelost"
 
 msgid "accounts.mail.validation.subject"
-msgstr "Bevestig je e-mailadres voor Schaakpuzzeltjes"
+msgstr "Bevestig je e-mailadres voor Schaak Plezier"
 
 msgid "accounts.mail.validation.body"
-msgstr "Welkom bij Schaakpuzzeltjes!\n\nOpen deze link om je e-mailadres te bevestigen en je registratie af te ronden:\n\n%(url)s"
+msgstr "Welkom bij Schaak Plezier!\n\nOpen deze link om je e-mailadres te bevestigen en je registratie af te ronden:\n\n%(url)s"
 
 msgid "accounts.mail.password_reset.subject"
-msgstr "Herstel je wachtwoord voor Schaakpuzzeltjes"
+msgstr "Herstel je wachtwoord voor Schaak Plezier"
 
 msgid "accounts.mail.password_reset.body"
-msgstr "Hoi %(username)s,\n\nIemand heeft gevraagd om het wachtwoord van je account bij Schaakpuzzeltjes te herstellen. Open deze link om een nieuw wachtwoord te kiezen:\n\n%(url)s\n\nDe link werkt een dag lang. Heb je hier niet om gevraagd? Dan kun je deze e-mail negeren en blijft je wachtwoord hetzelfde."
+msgstr "Hoi %(username)s,\n\nIemand heeft gevraagd om het wachtwoord van je account bij Schaak Plezier te herstellen. Open deze link om een nieuw wachtwoord te kiezen:\n\n%(url)s\n\nDe link werkt een dag lang. Heb je hier niet om gevraagd? Dan kun je deze e-mail negeren en blijft je wachtwoord hetzelfde."
 
 msgid "accounts.mail.closing"
-msgstr "Met vriendelijke groet,\n\nSchaakpuzzeltjes"
+msgstr "Met vriendelijke groet,\n\nSchaak Plezier"
 
 msgid "accounts.email.promotions"
-msgstr "Stuur me promotionele e-mails van Schaakpuzzeltjes"
+msgstr "Stuur me promotionele e-mails van Schaak Plezier"
 
 msgid "accounts.email.saved"
 msgstr "Opgeslagen"
@@ -278,7 +278,7 @@ msgid "puzzles.account.title"
 msgstr "Houd je voortgang bij"
 
 msgid "puzzles.account.intro"
-msgstr "Om je voortgang bij te houden op Schaakpuzzeltjes is het nodig om een account aan te maken. We vragen alleen je e-mailadres."
+msgstr "Om je voortgang bij te houden op Schaak Plezier is het nodig om een account aan te maken. We vragen alleen je e-mailadres."
 
 msgid "puzzles.account.log_in"
 msgstr "Inloggen"
@@ -309,3 +309,207 @@ msgstr "Kopieer deze link om de puzzel te delen."
 
 msgid "puzzles.share.close"
 msgstr "Sluiten"
+
+msgid "web.menu.games"
+msgstr "Partijen"
+
+msgid "accounts.profile.games"
+msgstr "Partijen"
+
+msgid "accounts.profile.win_rate"
+msgstr "Partijen gewonnen"
+
+msgid "accounts.profile.win_streak"
+msgstr "Langste winstreeks"
+
+msgid "accounts.profile.games_note"
+msgstr "Alleen partijen tegen andere spelers tellen mee."
+
+msgid "games.index.title"
+msgstr "Partijen"
+
+msgid "games.index.heading"
+msgstr "Partijen"
+
+msgid "games.index.your_move"
+msgstr "Jij bent aan zet"
+
+msgid "games.index.waiting"
+msgstr "Wachten op je tegenstander"
+
+msgid "games.index.finished"
+msgstr "Afgelopen partijen"
+
+msgid "games.index.challenge"
+msgstr "Daag een vriend uit"
+
+msgid "games.index.solo"
+msgstr "Speel tegen jezelf"
+
+msgid "games.construction.title"
+msgstr "In aanbouw"
+
+msgid "games.construction.intro"
+msgstr "Dit deel is nog niet klaar. Kom snel terug!"
+
+msgid "games.construction.ok"
+msgstr "OK"
+
+msgid "games.solo.title"
+msgstr "Speel tegen jezelf"
+
+msgid "games.solo.intro"
+msgstr "Je speelt zelf met wit en met zwart."
+
+msgid "games.solo.variant"
+msgstr "Variant"
+
+msgid "games.solo.chess960"
+msgstr "Chess960"
+
+msgid "games.solo.number"
+msgstr "Beginopstelling (0–959)"
+
+msgid "games.solo.number_placeholder"
+msgstr "Willekeurig"
+
+msgid "games.solo.cancel"
+msgstr "Annuleren"
+
+msgid "games.solo.start"
+msgstr "Beginnen"
+
+msgid "games.variant.standard"
+msgstr "Gewoon schaken"
+
+msgid "games.variant.chess960"
+msgstr "Chess960 #%(number)s"
+
+msgid "games.list.empty"
+msgstr "Hier staan nog geen partijen."
+
+msgid "games.game.solo"
+msgstr "Tegen jezelf"
+
+msgid "games.game.white_to_move"
+msgstr "Wit aan zet"
+
+msgid "games.game.black_to_move"
+msgstr "Zwart aan zet"
+
+msgid "games.game.check"
+msgstr "Schaak"
+
+msgid "games.game.waiting"
+msgstr "Wachten op je tegenstander"
+
+msgid "games.game.more"
+msgstr "Meer opties"
+
+msgid "games.game.resign"
+msgstr "Opgeven"
+
+msgid "games.game.review"
+msgstr "Naspelen met Stockfish"
+
+msgid "games.game.error.illegal"
+msgstr "Die zet mag niet."
+
+msgid "games.game.error.not_your_turn"
+msgstr "Je bent niet aan zet."
+
+msgid "games.game.error.finished"
+msgstr "Deze partij is afgelopen."
+
+msgid "games.resign.title"
+msgstr "Deze partij opgeven?"
+
+msgid "games.resign.intro"
+msgstr "De partij stopt en je tegenstander wint."
+
+msgid "games.resign.cancel"
+msgstr "Annuleren"
+
+msgid "games.resign.confirm"
+msgstr "Opgeven"
+
+msgid "games.result.white"
+msgstr "Wit won"
+
+msgid "games.result.black"
+msgstr "Zwart won"
+
+msgid "games.result.draw"
+msgstr "Remise"
+
+msgid "games.termination.checkmate"
+msgstr "schaakmat"
+
+msgid "games.termination.stalemate"
+msgstr "pat"
+
+msgid "games.termination.insufficient_material"
+msgstr "onvoldoende materiaal"
+
+msgid "games.termination.seventyfive_moves"
+msgstr "75-zettenregel"
+
+msgid "games.termination.fivefold_repetition"
+msgstr "vijfvoudige herhaling"
+
+msgid "games.termination.resignation"
+msgstr "opgegeven"
+
+msgid "games.steps.first"
+msgstr "Begin"
+
+msgid "games.steps.previous"
+msgstr "Vorige zet"
+
+msgid "games.steps.next"
+msgstr "Volgende zet"
+
+msgid "games.steps.last"
+msgstr "Einde"
+
+msgid "games.review.start"
+msgstr "De beginopstelling. Stap vooruit om te zien wat Stockfish van elke zet vindt."
+
+msgid "games.review.intro"
+msgstr "De beste zetten volgens Stockfish, vergeleken met de gespeelde zet:"
+
+msgid "games.review.played"
+msgstr "gespeeld"
+
+msgid "games.review.pending"
+msgstr "Stockfish analyseert deze zet nog. Kijk zo nog eens."
+
+msgid "games.review.label.best"
+msgstr "beste"
+
+msgid "games.review.label.better"
+msgstr "beter"
+
+msgid "games.review.label.similar"
+msgstr "gelijkwaardig"
+
+msgid "games.review.label.worse"
+msgstr "slechter"
+
+msgid "games.review.label.mistake"
+msgstr "fout"
+
+msgid "games.game.title"
+msgstr "Partij %(number)s"
+
+msgid "games.game.back_to_latest"
+msgstr "Terug naar de huidige stelling"
+
+msgid "games.solo.perspective"
+msgstr "Speel vanaf de kant van"
+
+msgid "games.solo.perspective.white"
+msgstr "Wit"
+
+msgid "games.solo.perspective.black"
+msgstr "Zwart"

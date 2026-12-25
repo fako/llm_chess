@@ -1,0 +1,78 @@
+{% macro chessboard(squares) -%}
+  <div class="px-[7px]">
+    <div class="board" role="grid" aria-label="{{ _('puzzles.board.label') }}">
+      {% for square in squares %}
+        <button type="button" data-square="{{ square.name }}"
+                {% if square.piece %}data-piece="{{ square.piece }}"{% endif %}
+                {% if square.is_own %}data-own{% endif %}
+                aria-label="{{ square.name }}"
+                class="square {{ 'light' if square.is_light else 'dark' }}{{ ' occupied' if square.piece }}{{ ' last-move' if square.is_last_move }}">
+          {% if square.piece %}
+            <svg class="piece" viewBox="0 0 45 45" aria-hidden="true"><use href="#{{ piece_id(square.piece) }}"></use></svg>
+          {% endif %}
+          {% if square.rank_label %}<span class="coordinate rank">{{ square.rank_label }}</span>{% endif %}
+          {% if square.file_label %}<span class="coordinate file">{{ square.file_label }}</span>{% endif %}
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+{%- endmacro %}
+
+{% macro game_title(game) -%}
+  {{ _("games.game.title", number=game.number) }}
+{%- endmacro %}
+
+{# Who plays, and the variant when it isn't standard chess #}
+{% macro game_info(game) -%}
+  {%- if game.is_solo %}{{ _("games.game.solo") }}{% else %}{{ game.white.get_username() }} – {{ game.black.get_username() }}{% endif -%}
+  {%- if game.is_chess960 %} · {{ _("games.variant.chess960", number=game.chess960_number) }}{% endif -%}
+{%- endmacro %}
+
+{% macro result_text(game) -%}
+  {%- if game.result == '1-0' %}{{ _("games.result.white") }}{% elif game.result == '0-1' %}{{ _("games.result.black") }}{% else %}{{ _("games.result.draw") }}{% endif -%}
+  {{ " · " }}{{ _("games.termination." ~ game.termination) }}
+{%- endmacro %}
+
+{# The address of a move on a page that steps through a game. The latest move gets the plain address. #}
+{% macro ply_url(base_url, ply, last_ply) -%}
+  {{ base_url if ply == last_ply else base_url ~ '?ply=' ~ ply }}
+{%- endmacro %}
+
+{# Buttons to step through the moves of a game, swapping the element with the target id #}
+{% macro steps(base_url, target, ply, last_ply) -%}
+  <div class="flex items-center justify-center gap-1.5">
+    {% for to, symbol, label, name in [(0 if ply > 0 else none, '«', _('games.steps.first'), 'first'),
+                                        (ply - 1 if ply > 0 else none, '‹', _('games.steps.previous'), 'previous'),
+                                        (ply + 1 if ply < last_ply else none, '›', _('games.steps.next'), 'next'),
+                                        (last_ply if ply < last_ply else none, '»', _('games.steps.last'), 'last')] %}
+      {% if to is not none %}
+        {% set href = ply_url(base_url, to, last_ply) %}
+        <a href="{{ href }}" hx-get="{{ href }}" hx-target="#{{ target }}" hx-swap="outerHTML" hx-push-url="true"
+           data-step="{{ name }}" class="btn-secondary btn-sm w-10 px-0" aria-label="{{ label }}" title="{{ label }}">{{ symbol }}</a>
+      {% else %}
+        <button type="button" class="btn-secondary btn-sm w-10 px-0" aria-label="{{ label }}" disabled>{{ symbol }}</button>
+      {% endif %}
+    {% endfor %}
+  </div>
+{%- endmacro %}
+
+{% macro move_list(move_rows, base_url, target, current_ply, last_ply) -%}
+  {% if move_rows %}
+    <ol class="card grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-0.5 p-3 text-sm">
+      {% for row in move_rows %}
+        <li class="contents">
+          <span class="text-right text-muted">{{ row.number }}.</span>
+          {% for move in [row.white, row.black] %}
+            {% if move is none %}
+              <span>{{ '…' if loop.first else '' }}</span>
+            {% else %}
+              {% set href = ply_url(base_url, move.ply, last_ply) %}
+              <a href="{{ href }}" hx-get="{{ href }}" hx-target="#{{ target }}" hx-swap="outerHTML" hx-push-url="true"
+                 class="rounded px-1 {{ 'bg-walnut text-card' if move.ply == current_ply else 'hover:bg-line/50' }}">{{ move.san }}</a>
+            {% endif %}
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+{%- endmacro %}

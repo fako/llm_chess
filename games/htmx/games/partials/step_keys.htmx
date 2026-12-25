@@ -1,0 +1,12 @@
+<script>
+  // The arrow keys step through the game like the buttons under the board
+  document.addEventListener("keydown", function (event) {
+    if (event.target.closest("input, textarea, select") || document.querySelector("dialog[open]")) { return; }
+    const step = { ArrowLeft: "previous", ArrowRight: "next" }[event.key];
+    const link = step && document.querySelector('[data-step="' + step + '"]');
+    if (link) {
+      event.preventDefault();
+      link.click();
+    }
+  });
+</script>

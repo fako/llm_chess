@@ -1,0 +1,52 @@
+{% from "games/partials/board.htmx" import chessboard, game_title, game_info, result_text, steps, move_list %}
+{% set review_url = url('games:review', kwargs={'pk': game.pk}) %}
+{# Tailwind only builds classes it finds in templates, so the colours of the labels are spelled out here #}
+{% set label_classes = {
+  "played": "border-line bg-paper text-ink",
+  "best": "border-green-800 bg-green-800 text-white",
+  "better": "border-green-300 bg-green-100 text-green-900",
+  "similar": "border-line bg-card text-ink",
+  "worse": "border-orange-300 bg-orange-100 text-orange-900",
+  "mistake": "border-red-300 bg-red-100 text-red-900",
+} %}
+<div id="review" class="space-y-4">
+  <div>
+    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game) }}</h1>
+    <p class="text-sm text-muted">{{ game_info(game) }} · {{ result_text(game) }}</p>
+  </div>
+
+  {{ chessboard(squares) }}
+
+  {{ steps(review_url, "review", ply, last_ply) }}
+
+  <section class="card space-y-3 p-4">
+    {% if selected is none %}
+      <p class="text-sm text-muted">{{ _("games.review.start") }}</p>
+    {% else %}
+      <h2 class="font-serif text-lg">
+        {{ selected.move_number }}{{ '.' if selected.color == 'white' else '…' }} {{ selected.san }}
+      </h2>
+      {% if candidates %}
+        <p class="text-sm text-muted">{{ _("games.review.intro") }}</p>
+        <ul class="space-y-1.5">
+          {% for candidate in candidates %}
+            <li class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 {{ label_classes[candidate.label] }}">
+              <span class="font-medium">
+                {{ candidate.san }}
+                {% if candidate.label == 'played' %}<span class="ml-1 text-xs font-normal text-muted">{{ _("games.review.played") }}</span>{% endif %}
+              </span>
+              <span class="flex items-center gap-2 text-sm">
+                {% if candidate.label != 'played' %}<span class="text-xs opacity-80">{{ _("games.review.label." ~ candidate.label) }}</span>{% endif %}
+                <span class="w-14 text-right font-mono">{{ candidate.score }}</span>
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-muted">{{ _("games.review.pending") }}</p>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  {{ move_list(move_rows, review_url, "review", ply, last_ply) }}
+</div>

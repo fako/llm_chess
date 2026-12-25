@@ -32,6 +32,9 @@
         "translations": [
             "venv/bin/invoke web.compile-messages"
         ],
+        "engine": [
+            "venv/bin/invoke games.install-engine"
+        ],
         "migration": [
             "venv/bin/python manage.py migrate"
         ],
@@ -49,7 +52,8 @@
     ],
     "pre_install": [
         "statics",
-        "translations"
+        "translations",
+        "engine"
     ],
     "post_install": [
         "migration",
@@ -57,7 +61,8 @@
     ],
     "pre_deploy": [
         "statics",
-        "translations"
+        "translations",
+        "engine"
     ],
     "post_deploy": null,
     "pre_data": null,

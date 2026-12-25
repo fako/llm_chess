@@ -1,0 +1,33 @@
+{% extends "base.htmx" %}
+{% from "games/partials/board.htmx" import game_title, game_info, result_text %}
+{% set heading = _("games.index.your_move") if kind == "your_move" else _("games.index.finished") %}
+{% block title %}{{ heading }} · {{ _("site.name") }}{% endblock %}
+{% block content %}
+  <div class="space-y-5">
+    <div>
+      <h1 class="font-serif text-3xl">{{ heading }}</h1>
+    </div>
+    <ul class="card divide-y divide-line">
+      {% for game in games %}
+        <li>
+          <a href="{{ url('games:game' if game.is_active else 'games:review', kwargs={'pk': game.pk}) }}"
+             class="flex items-center justify-between gap-4 p-4 hover:bg-paper">
+            <div class="min-w-0">
+              <div class="truncate font-medium">{{ game_title(game) }}</div>
+              <div class="text-sm text-muted">{{ game_info(game) }}</div>
+            </div>
+            <div class="shrink-0 text-right text-xs text-muted">
+              {% if game.is_active %}
+                {{ _("games.game.white_to_move") if game.turn == 'white' else _("games.game.black_to_move") }}
+              {% else %}
+                {{ result_text(game) }}
+              {% endif %}
+            </div>
+          </a>
+        </li>
+      {% else %}
+        <li class="p-4 text-muted">{{ _("games.list.empty") }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endblock %}

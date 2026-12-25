@@ -1,0 +1,97 @@
+{% extends "base.htmx" %}
+{% block title %}{{ _("games.index.title") }} · {{ _("site.name") }}{% endblock %}
+{% macro tile(label, count=None, href=None, dialog=None, primary=False) -%}
+  {% set classes = "card flex items-center justify-between gap-4 p-4 text-left transition hover:border-walnut-light active:scale-[0.99]" %}
+  {% if href %}
+    <a href="{{ href }}" class="{{ classes }}">
+  {% else %}
+    <button type="button" class="{{ classes }} w-full" data-open-dialog="{{ dialog }}">
+  {% endif %}
+      <span class="font-serif text-xl">{{ label }}</span>
+      {% if count is not none %}<span class="text-2xl font-semibold text-walnut">{{ count }}</span>{% endif %}
+  {% if href %}</a>{% else %}</button>{% endif %}
+{%- endmacro %}
+{% block content %}
+  <div class="space-y-5">
+    <h1 class="font-serif text-3xl">{{ _("games.index.heading") }}</h1>
+
+    <div class="grid gap-3">
+      {{ tile(_("games.index.your_move"), your_move_count, href=url('games:your_move')) }}
+      {{ tile(_("games.index.waiting"), waiting_count, dialog="construction-dialog") }}
+      {{ tile(_("games.index.finished"), finished_count, href=url('games:finished')) }}
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" class="btn-secondary" data-open-dialog="construction-dialog">{{ _("games.index.challenge") }}</button>
+      <button type="button" class="btn-primary" data-open-dialog="solo-dialog">{{ _("games.index.solo") }}</button>
+    </div>
+  </div>
+
+  <dialog id="construction-dialog" class="card w-[calc(100%-2rem)] max-w-sm p-5 text-ink backdrop:bg-ink/40"
+          aria-labelledby="construction-dialog-title">
+    <h2 id="construction-dialog-title" class="font-serif text-xl">{{ _("games.construction.title") }}</h2>
+    <p class="mt-2 text-muted">{{ _("games.construction.intro") }}</p>
+    <form method="dialog" class="mt-5">
+      <button class="btn-primary w-full">{{ _("games.construction.ok") }}</button>
+    </form>
+  </dialog>
+
+  <dialog id="solo-dialog" class="card w-[calc(100%-2rem)] max-w-sm p-5 text-ink backdrop:bg-ink/40"
+          aria-labelledby="solo-dialog-title" {% if solo_form.errors %}data-open-on-load{% endif %}>
+    <h2 id="solo-dialog-title" class="font-serif text-xl">{{ _("games.solo.title") }}</h2>
+    <p class="mt-2 text-muted">{{ _("games.solo.intro") }}</p>
+    <form method="post" action="{{ url('games:start_solo') }}" class="mt-4 space-y-4">
+      {{ csrf_input }}
+      {% set variant = solo_form["variant"].value() %}
+      <fieldset class="grid grid-cols-2 gap-2">
+        <legend class="sr-only">{{ _("games.solo.variant") }}</legend>
+        {% for value, label in [("standard", _("games.variant.standard")), ("chess960", _("games.solo.chess960"))] %}
+          <label class="card flex cursor-pointer items-center gap-2 p-3 has-[:checked]:border-walnut has-[:checked]:ring-2 has-[:checked]:ring-walnut/30">
+            <input type="radio" name="variant" value="{{ value }}" {% if variant == value %}checked{% endif %}
+                   class="accent-walnut" data-variant>
+            {{ label }}
+          </label>
+        {% endfor %}
+      </fieldset>
+      {% set perspective = solo_form["perspective"].value() %}
+      <fieldset>
+        <legend class="text-sm font-medium">{{ _("games.solo.perspective") }}</legend>
+        <div class="mt-1 grid grid-cols-2 gap-2">
+          {% for value, label in [("white", _("games.solo.perspective.white")), ("black", _("games.solo.perspective.black"))] %}
+            <label class="card flex cursor-pointer items-center gap-2 p-3 has-[:checked]:border-walnut has-[:checked]:ring-2 has-[:checked]:ring-walnut/30">
+              <input type="radio" name="perspective" value="{{ value }}" {% if perspective == value %}checked{% endif %}
+                     class="accent-walnut">
+              <span class="inline-block h-3 w-3 rounded-full border border-ink/40 {{ 'bg-white' if value == 'white' else 'bg-ink' }}"></span>
+              {{ label }}
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div data-chess960-fields {% if variant != "chess960" %}hidden{% endif %}>
+        <label for="id_chess960_number" class="text-sm font-medium">{{ _("games.solo.number") }}</label>
+        <input type="number" name="chess960_number" id="id_chess960_number" min="0" max="959" inputmode="numeric"
+               value="{{ solo_form['chess960_number'].value() or '' }}" class="field mt-1"
+               placeholder="{{ _('games.solo.number_placeholder') }}">
+        {% for error in solo_form["chess960_number"].errors %}<p class="mt-1 text-sm text-brick">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">{{ _("games.solo.cancel") }}</button>
+        <button class="btn-primary">{{ _("games.solo.start") }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    document.querySelectorAll("[data-open-dialog]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        document.getElementById(button.dataset.openDialog).showModal();
+      });
+    });
+    document.querySelectorAll("dialog[data-open-on-load]").forEach(function (dialog) { dialog.showModal(); });
+    document.querySelectorAll("[data-variant]").forEach(function (radio) {
+      radio.addEventListener("change", function () {
+        document.querySelector("[data-chess960-fields]").hidden = radio.value !== "chess960";
+      });
+    });
+  </script>
+{% endblock %}

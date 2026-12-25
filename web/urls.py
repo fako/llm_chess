@@ -17,5 +17,6 @@ urlpatterns = [
 
 urlpatterns += i18n_patterns(
     path("accounts/", include("accounts.urls")),
+    path("games/", include("games.urls")),
     path("", include("puzzles.urls")),
 )

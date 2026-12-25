@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "web",
     "accounts",
     "puzzles",
+    "games",
 ]
 
 MIDDLEWARE = [
@@ -227,3 +228,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Puzzle generation
 
 PUZZLE_GENERATION_DIR = BASE_DIR / "data" / "datagrowth"
+
+
+# Game analysis
+# Stockfish analyses every move of a game in the worker. "invoke games.install-engine" downloads it to bin/stockfish.
+
+STOCKFISH_PATH = os.environ.get("STOCKFISH_PATH") or str(BASE_DIR / "bin" / "stockfish")
+STOCKFISH_THREADS = 1
+STOCKFISH_HASH = 64  # megabytes

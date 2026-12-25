@@ -7,7 +7,7 @@
   {% endif %}
 {%- endmacro %}
 {% set action_url = url('puzzles:puzzle_action', kwargs={'pk': puzzle.pk, 'action': 'ACTION'}) %}
-<div id="puzzle" class="space-y-4"
+<div id="puzzle" class="space-y-4" data-board-root
      data-phase="{{ state.phase.value }}"
      data-color="{{ puzzle.perspective }}"
      data-move-url="{{ action_url|replace('ACTION', 'move') }}"

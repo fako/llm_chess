@@ -6,7 +6,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "site.name"
-msgstr "Chess puzzles"
+msgstr "Chess Fun"
 
 msgid "site.description"
 msgstr "Free chess puzzles of many kinds"
@@ -14,8 +14,8 @@ msgstr "Free chess puzzles of many kinds"
 msgid "web.menu.label"
 msgstr "Menu"
 
-msgid "web.menu.more_puzzles"
-msgstr "More puzzles"
+msgid "web.menu.puzzles"
+msgstr "Puzzles"
 
 msgid "web.menu.my_results"
 msgstr "My results"
@@ -171,22 +171,22 @@ msgid "accounts.profile.recently_solved"
 msgstr "Recently solved"
 
 msgid "accounts.mail.validation.subject"
-msgstr "Confirm your email address for Chess puzzles"
+msgstr "Confirm your email address for Chess Fun"
 
 msgid "accounts.mail.validation.body"
-msgstr "Welcome to Chess puzzles!\n\nOpen this link to confirm your email address and finish signing up:\n\n%(url)s"
+msgstr "Welcome to Chess Fun!\n\nOpen this link to confirm your email address and finish signing up:\n\n%(url)s"
 
 msgid "accounts.mail.password_reset.subject"
-msgstr "Reset your password for Chess puzzles"
+msgstr "Reset your password for Chess Fun"
 
 msgid "accounts.mail.password_reset.body"
-msgstr "Hi %(username)s,\n\nSomeone asked to reset the password of your Chess puzzles account. Open this link to choose a new password:\n\n%(url)s\n\nThe link works for one day. If you didn't ask for this, you can ignore this email and your password stays the same."
+msgstr "Hi %(username)s,\n\nSomeone asked to reset the password of your Chess Fun account. Open this link to choose a new password:\n\n%(url)s\n\nThe link works for one day. If you didn't ask for this, you can ignore this email and your password stays the same."
 
 msgid "accounts.mail.closing"
-msgstr "Kind regards,\n\nChess puzzles"
+msgstr "Kind regards,\n\nChess Fun"
 
 msgid "accounts.email.promotions"
-msgstr "Send me promotional emails from Chess puzzles"
+msgstr "Send me promotional emails from Chess Fun"
 
 msgid "accounts.email.saved"
 msgstr "Saved"
@@ -278,7 +278,7 @@ msgid "puzzles.account.title"
 msgstr "Keep track of your progress"
 
 msgid "puzzles.account.intro"
-msgstr "To keep track of your progress on Chess puzzles, you need an account. We only ask for your email address."
+msgstr "To keep track of your progress on Chess Fun, you need an account. We only ask for your email address."
 
 msgid "puzzles.account.log_in"
 msgstr "Log in"
@@ -309,3 +309,207 @@ msgstr "Copy this link to share the puzzle."
 
 msgid "puzzles.share.close"
 msgstr "Close"
+
+msgid "web.menu.games"
+msgstr "Games"
+
+msgid "accounts.profile.games"
+msgstr "Games"
+
+msgid "accounts.profile.win_rate"
+msgstr "Games won"
+
+msgid "accounts.profile.win_streak"
+msgstr "Longest win streak"
+
+msgid "accounts.profile.games_note"
+msgstr "Only games against other players count."
+
+msgid "games.index.title"
+msgstr "Games"
+
+msgid "games.index.heading"
+msgstr "Games"
+
+msgid "games.index.your_move"
+msgstr "Your move"
+
+msgid "games.index.waiting"
+msgstr "Waiting for your opponent"
+
+msgid "games.index.finished"
+msgstr "Finished games"
+
+msgid "games.index.challenge"
+msgstr "Challenge a friend"
+
+msgid "games.index.solo"
+msgstr "Play yourself"
+
+msgid "games.construction.title"
+msgstr "Under construction"
+
+msgid "games.construction.intro"
+msgstr "This part isn't ready yet. Check back soon!"
+
+msgid "games.construction.ok"
+msgstr "OK"
+
+msgid "games.solo.title"
+msgstr "Play yourself"
+
+msgid "games.solo.intro"
+msgstr "You play both White and Black."
+
+msgid "games.solo.variant"
+msgstr "Variant"
+
+msgid "games.solo.chess960"
+msgstr "Chess960"
+
+msgid "games.solo.number"
+msgstr "Starting position (0–959)"
+
+msgid "games.solo.number_placeholder"
+msgstr "Random"
+
+msgid "games.solo.cancel"
+msgstr "Cancel"
+
+msgid "games.solo.start"
+msgstr "Start"
+
+msgid "games.variant.standard"
+msgstr "Standard chess"
+
+msgid "games.variant.chess960"
+msgstr "Chess960 #%(number)s"
+
+msgid "games.list.empty"
+msgstr "No games here yet."
+
+msgid "games.game.solo"
+msgstr "Playing yourself"
+
+msgid "games.game.white_to_move"
+msgstr "White to move"
+
+msgid "games.game.black_to_move"
+msgstr "Black to move"
+
+msgid "games.game.check"
+msgstr "Check"
+
+msgid "games.game.waiting"
+msgstr "Waiting for your opponent"
+
+msgid "games.game.more"
+msgstr "More options"
+
+msgid "games.game.resign"
+msgstr "Resign"
+
+msgid "games.game.review"
+msgstr "Review with Stockfish"
+
+msgid "games.game.error.illegal"
+msgstr "That move isn't allowed."
+
+msgid "games.game.error.not_your_turn"
+msgstr "It's not your turn."
+
+msgid "games.game.error.finished"
+msgstr "This game is over."
+
+msgid "games.resign.title"
+msgstr "Resign this game?"
+
+msgid "games.resign.intro"
+msgstr "The game ends and your opponent wins."
+
+msgid "games.resign.cancel"
+msgstr "Cancel"
+
+msgid "games.resign.confirm"
+msgstr "Resign"
+
+msgid "games.result.white"
+msgstr "White won"
+
+msgid "games.result.black"
+msgstr "Black won"
+
+msgid "games.result.draw"
+msgstr "Draw"
+
+msgid "games.termination.checkmate"
+msgstr "checkmate"
+
+msgid "games.termination.stalemate"
+msgstr "stalemate"
+
+msgid "games.termination.insufficient_material"
+msgstr "insufficient material"
+
+msgid "games.termination.seventyfive_moves"
+msgstr "75-move rule"
+
+msgid "games.termination.fivefold_repetition"
+msgstr "fivefold repetition"
+
+msgid "games.termination.resignation"
+msgstr "resignation"
+
+msgid "games.steps.first"
+msgstr "Start"
+
+msgid "games.steps.previous"
+msgstr "Previous move"
+
+msgid "games.steps.next"
+msgstr "Next move"
+
+msgid "games.steps.last"
+msgstr "End"
+
+msgid "games.review.start"
+msgstr "The starting position. Step forward to see what Stockfish thinks of every move."
+
+msgid "games.review.intro"
+msgstr "Stockfish's best moves here, compared with the move played:"
+
+msgid "games.review.played"
+msgstr "played"
+
+msgid "games.review.pending"
+msgstr "Stockfish is still analysing this move. Check back in a moment."
+
+msgid "games.review.label.best"
+msgstr "best"
+
+msgid "games.review.label.better"
+msgstr "better"
+
+msgid "games.review.label.similar"
+msgstr "similar"
+
+msgid "games.review.label.worse"
+msgstr "worse"
+
+msgid "games.review.label.mistake"
+msgstr "mistake"
+
+msgid "games.game.title"
+msgstr "Game %(number)s"
+
+msgid "games.game.back_to_latest"
+msgstr "Back to the current position"
+
+msgid "games.solo.perspective"
+msgstr "Play from the side of"
+
+msgid "games.solo.perspective.white"
+msgstr "White"
+
+msgid "games.solo.perspective.black"
+msgstr "Black"

@@ -12,6 +12,7 @@ from social_django.utils import load_backend, load_strategy
 from social_django.views import _do_login
 
 from accounts.forms import EmailPreferencesForm, SignupForm
+from games.stats import game_stats
 from puzzles.models import ChessPuzzleCategory, UserChessPuzzle
 
 
@@ -86,6 +87,7 @@ def profile(request: HttpRequest) -> HttpResponse:
         "categories": categories,
         "recent": solved.select_related("puzzle", "puzzle__category").order_by("-solved_at")[:10],
         "email_form": EmailPreferencesForm(instance=request.user),
+        "game_stats": game_stats(request.user),
     })
 
 

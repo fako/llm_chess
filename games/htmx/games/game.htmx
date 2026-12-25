@@ -1,0 +1,25 @@
+{% extends "base.htmx" %}
+{% from "games/partials/board.htmx" import game_title %}
+{% block title %}{{ game_title(game) }} · {{ _("site.name") }}{% endblock %}
+{% block scripts %}<script src="{{ static('puzzles/board.js') }}" defer></script>{% endblock %}
+{% block content %}
+  {% include "games/partials/game.htmx" %}
+  {% include "games/partials/step_keys.htmx" %}
+
+  <dialog id="resign-dialog" class="card w-[calc(100%-2rem)] max-w-sm p-5 text-ink backdrop:bg-ink/40"
+          aria-labelledby="resign-dialog-title">
+    <h2 id="resign-dialog-title" class="font-serif text-xl">{{ _("games.resign.title") }}</h2>
+    <p class="mt-2 text-muted">{{ _("games.resign.intro") }}</p>
+    <div class="mt-5 grid grid-cols-2 gap-2">
+      <form method="dialog">
+        <button class="btn-secondary w-full">{{ _("games.resign.cancel") }}</button>
+      </form>
+      <form method="post" action="{{ url('games:resign', kwargs={'pk': game.pk}) }}"
+            hx-post="{{ url('games:resign', kwargs={'pk': game.pk}) }}" hx-target="#game" hx-swap="outerHTML"
+            hx-on::before-request="this.closest('dialog').close()">
+        {{ csrf_input }}
+        <button class="btn-primary w-full bg-brick hover:bg-brick/90">{{ _("games.resign.confirm") }}</button>
+      </form>
+    </div>
+  </dialog>
+{% endblock %}

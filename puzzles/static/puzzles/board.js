@@ -1,4 +1,5 @@
-// Tap a piece, then tap its destination. The server decides whether a move is the solution.
+// Tap a piece, then tap its destination. The server decides whether a move is the solution, or is legal in a game.
+// The board belongs to the element with data-board-root, which the server swaps out after every move.
 // Visitors without an account may look around, but get asked to log in or sign up as soon as they play or take a hint.
 // The share button hands the puzzle to the share sheet of the device, or copies its link where there is none.
 (function () {
@@ -7,7 +8,7 @@
   let selected = null;
 
   function getPuzzle() {
-    return document.getElementById("puzzle");
+    return document.querySelector("[data-board-root]");
   }
 
   function labels(puzzle) {
@@ -65,7 +66,7 @@
     }
     clearSelection(puzzle);
     htmx.ajax("POST", puzzle.dataset.moveUrl, {
-      target: "#puzzle",
+      target: "#" + puzzle.id,
       swap: "outerHTML",
       values: { move: uci },
     });
