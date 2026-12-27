@@ -18,7 +18,9 @@
             "module": "web",
             "primary": false,
             "expose": null,
-            "configuration": {}
+            "configuration": {
+                "beat": true
+            }
         }
     },
     "environment": [

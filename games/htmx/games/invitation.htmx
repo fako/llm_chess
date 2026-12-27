@@ -1,0 +1,37 @@
+{% extends "base.htmx" %}
+{% set challenger = invitation.created_by.get_username() %}
+{% set heading = _("games.invitation.title", username=challenger) %}
+{% block title %}{{ heading }} · {{ _("site.name") }}{% endblock %}
+{% block preview_title %}{{ heading }}{% endblock %}
+{% block content %}
+  <div class="card space-y-4 p-5">
+    <div>
+      <h1 class="font-serif text-3xl">{{ _("games.invitation.own_title") if is_own else heading }}</h1>
+      <p class="mt-1 text-muted">
+        {% if invitation.is_chess960 %}{{ _("games.solo.chess960") }}{% else %}{{ _("games.variant.standard") }}{% endif %}
+      </p>
+    </div>
+    {% if invitation.game %}
+      <p>{{ _("games.invitation.used") }}</p>
+    {% elif not invitation.is_open %}
+      <p>{{ _("games.invitation.lapsed") }}</p>
+    {% elif is_own %}
+      <p>{{ _("games.invitation.own", email=invitation.email) }}</p>
+    {% else %}
+      <p>{{ _("games.invitation.intro") }}</p>
+      {% if request.user.is_authenticated %}
+        <form method="post">
+          {{ csrf_input }}
+          <button class="btn-primary w-full">{{ _("games.invitation.accept") }}</button>
+        </form>
+      {% else %}
+        {% set back = '?' ~ {'next': request.path}|urlencode %}
+        <p class="text-sm text-muted">{{ _("games.invitation.account") }}</p>
+        <div class="grid grid-cols-2 gap-2">
+          <a href="{{ url('accounts:login') }}{{ back }}" class="btn-secondary">{{ _("web.menu.log_in") }}</a>
+          <a href="{{ url('accounts:signup') }}{{ back }}" class="btn-primary">{{ _("web.menu.sign_up") }}</a>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{# The choice between standard chess and Chess960, for forms that start a game. The prefix keeps ids unique on a page. #}
+{% macro variant_fields(form, prefix) -%}
+  {% set variant = form["variant"].value() %}
+  <fieldset class="grid grid-cols-2 gap-2">
+    <legend class="sr-only">{{ _("games.solo.variant") }}</legend>
+    {% for value, label in [("standard", _("games.variant.standard")), ("chess960", _("games.solo.chess960"))] %}
+      <label class="card flex cursor-pointer items-center gap-2 p-3 has-[:checked]:border-walnut has-[:checked]:ring-2 has-[:checked]:ring-walnut/30">
+        <input type="radio" name="variant" value="{{ value }}" {% if variant == value %}checked{% endif %}
+               class="accent-walnut" data-variant>
+        {{ label }}
+      </label>
+    {% endfor %}
+  </fieldset>
+  <div data-chess960-fields {% if variant != "chess960" %}hidden{% endif %}>
+    <label for="{{ prefix }}_chess960_number" class="text-sm font-medium">{{ _("games.solo.number") }}</label>
+    <input type="number" name="chess960_number" id="{{ prefix }}_chess960_number" min="0" max="959" inputmode="numeric"
+           value="{{ form['chess960_number'].value() or '' }}" class="field mt-1"
+           placeholder="{{ _('games.solo.number_placeholder') }}">
+    {% for error in form["chess960_number"].errors %}<p class="mt-1 text-sm text-brick">{{ error }}</p>{% endfor %}
+  </div>
+{%- endmacro %}

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from celery import Celery
+from celery.schedules import crontab
 
 
 HOME_DIR = Path(__file__).resolve().parent.parent
@@ -27,7 +28,17 @@ app.conf.update(
     timezone="UTC",
     # Periodic tasks, queued by beat. Each entry goes to task_default_queue unless its "options" name
     # another queue, and the worker has to consume whichever queue that is.
-    beat_schedule={},
+    beat_schedule={
+        # Players have 12 to 24 hours left when they get a reminder (see games/reminders.py), so this runs every 12 hours
+        "send-game-reminders": {
+            "task": "games.tasks.send_reminders",
+            "schedule": crontab(hour="0,12", minute=0),
+        },
+        "end-overdue-games": {
+            "task": "games.tasks.end_overdue_games",
+            "schedule": crontab(minute="*/5"),
+        },
+    },
     # Beat remembers when each entry last ran in this file. An absolute path in the home directory, so
     # it does not depend on where the process starts and needs no directory to be created first.
     beat_schedule_filename=str(HOME_DIR / ".celerybeat-schedule"),

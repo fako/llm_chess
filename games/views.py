@@ -1,23 +1,38 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import get_language, gettext
 from django.views.decorators.http import require_POST
 
 import chess
 
-from games import analysis, play
-from games.forms import SoloGameForm
-from games.models import Color, Game
+from games import analysis, invitations, play
+from games.forms import ChallengeForm, SoloGameForm
+from games.models import Color, Game, Invitation
 
 
-# Games are about the players in them, so every page needs an account and only players may open a game.
+# Games are about the players in them, so every page needs an account and only players may open a game. The exception is
+# the page of an invitation, which welcomes people who don't have an account yet.
 
 
 def _get_game(request: HttpRequest, pk) -> Game:
     game = get_object_or_404(Game.objects.select_related("white", "black"), pk=pk)
     if not game.is_player(request.user):
         raise Http404("Not a player of this game")
+    play.end_if_overdue(game)
     return game
+
+
+def _remember_language(request: HttpRequest) -> None:
+    """
+    Reminders get sent in the language that people last played in.
+    """
+    language = get_language()
+    if request.user.language != language:
+        request.user.language = language
+        request.user.save(update_fields=["language"])
 
 
 def _orientation(game: Game, user) -> chess.Color:
@@ -84,18 +99,21 @@ def _move_rows(moves) -> list[dict]:
     return rows
 
 
-def _render_index(request: HttpRequest, solo_form: SoloGameForm, status: int = 200) -> HttpResponse:
+def _render_index(request: HttpRequest, solo_form: SoloGameForm | None = None,
+                  challenge_form: ChallengeForm | None = None, status: int = 200) -> HttpResponse:
+    open_invitations = Invitation.objects.open().filter(created_by=request.user)
     return render(request, "games/index.htmx", {
         "your_move_count": Game.objects.your_move(request.user).count(),
-        "waiting_count": Game.objects.waiting(request.user).count(),
+        "waiting_count": Game.objects.waiting(request.user).count() + open_invitations.count(),
         "finished_count": Game.objects.finished(request.user).count(),
-        "solo_form": solo_form,
+        "solo_form": solo_form or SoloGameForm(),
+        "challenge_form": challenge_form or ChallengeForm(user=request.user),
     }, status=status)
 
 
 @login_required
 def index(request: HttpRequest) -> HttpResponse:
-    return _render_index(request, SoloGameForm())
+    return _render_index(request)
 
 
 @login_required
@@ -103,14 +121,61 @@ def index(request: HttpRequest) -> HttpResponse:
 def start_solo(request: HttpRequest) -> HttpResponse:
     form = SoloGameForm(request.POST)
     if not form.is_valid():
-        return _render_index(request, form, status=400)
+        return _render_index(request, solo_form=form, status=400)
     data = form.cleaned_data
     game = play.start_solo_game(request.user, data["variant"], data["chess960_number"], data["perspective"])
     return redirect("games:game", pk=game.pk)
 
 
+REFUSALS = {
+    invitations.Refusal.ALREADY_INVITED: "games.challenge.error.already_invited",
+    invitations.Refusal.TOO_MANY: "games.challenge.error.too_many",
+    invitations.Refusal.NOT_SENT: "games.challenge.error.not_sent",
+}
+
+
+@login_required
+@require_POST
+def challenge(request: HttpRequest) -> HttpResponse:
+    form = ChallengeForm(request.POST, user=request.user)
+    if form.is_valid():
+        data = form.cleaned_data
+        refusal = invitations.invite(request.user, data["email"], request.build_absolute_uri("/"), data["variant"],
+                                     data["chess960_number"])
+        if refusal is None:
+            _remember_language(request)
+            messages.success(request, gettext("games.challenge.sent") % {"email": data["email"]})
+            return redirect("games:waiting")
+        form.add_error("email", gettext(REFUSALS[refusal]))
+    return _render_index(request, challenge_form=form, status=400)
+
+
+def invitation(request: HttpRequest, pk) -> HttpResponse:
+    """
+    Where the link in the email leads to. Accepting takes a button, because mail scanners open links as well.
+    Afterwards the link keeps leading its players to the game.
+    """
+    current = get_object_or_404(Invitation.objects.select_related("created_by", "game"), pk=pk)
+    is_own = current.created_by_id == request.user.pk
+    if request.method == "POST":
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.path)
+        game = invitations.accept(current, request.user)
+        if game is not None:
+            _remember_language(request)
+            return redirect("games:game", pk=game.pk)
+        return redirect("games:invitation", pk=pk)
+    if current.game is not None:
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.path)
+        if current.game.is_player(request.user):
+            return redirect("games:game", pk=current.game.pk)
+    return render(request, "games/invitation.htmx", {"invitation": current, "is_own": is_own})
+
+
 LISTS = {
     "your_move": Game.objects.your_move,
+    "waiting": Game.objects.waiting,
     "finished": Game.objects.finished,
 }
 
@@ -120,7 +185,8 @@ def game_list(request: HttpRequest, kind: str) -> HttpResponse:
     games = LISTS[kind](request.user).select_related("white", "black")
     if kind == "finished":
         games = games.order_by("-finished_at")
-    return render(request, "games/list.htmx", {"kind": kind, "games": games})
+    open_invitations = Invitation.objects.open().filter(created_by=request.user) if kind == "waiting" else []
+    return render(request, "games/list.htmx", {"kind": kind, "games": games, "invitations": open_invitations})
 
 
 def _render_game(request: HttpRequest, game: Game, error: str | None = None, latest: bool = False) -> HttpResponse:
@@ -165,6 +231,7 @@ ERRORS = {
 def move(request: HttpRequest, pk) -> HttpResponse:
     current = _get_game(request, pk)
     outcome = play.play_move(current, request.user, request.POST.get("move", ""))
+    _remember_language(request)
     if not request.htmx:
         return redirect("games:game", pk=pk)
     return _render_game(request, current, error=ERRORS.get(outcome), latest=True)

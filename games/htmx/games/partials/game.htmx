@@ -10,7 +10,7 @@
                       "n": _("puzzles.board.knight")}|tojson }}'>
 
   <div>
-    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game) }}</h1>
+    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game, request.user) }}</h1>
     <p class="text-sm text-muted">
       {{ game_info(game) }} ·
       {% if game.is_active %}
@@ -19,6 +19,7 @@
         {{- _("games.game.white_to_move") if game.turn == 'white' else _("games.game.black_to_move") -}}
         {%- if is_check %} · {{ _("games.game.check") }}{% endif %}
         {%- if not is_to_move %} · {{ _("games.game.waiting") }}{% endif %}
+        {%- if game.deadline %} · {{ _("games.game.time_left", time=game.time_left) }}{% endif %}
       {% else %}
         {{ result_text(game) }}
       {% endif %}

@@ -9,7 +9,7 @@ from django.test import TestCase
 from accounts.models import User
 
 
-APPS = ["web", "accounts", "puzzles"]
+APPS = ["web", "accounts", "puzzles", "games"]
 GETTEXT_FUNCTIONS = {"gettext", "gettext_lazy", "_", "ngettext", "ngettext_lazy", "pgettext", "npgettext"}
 
 
@@ -24,7 +24,9 @@ def used_messages() -> set[tuple[str, ...]]:
             for _, function, message in environment.extract_translations(path.read_text()):
                 # Keyword arguments show up as None
                 message = message if isinstance(message, tuple) else (message,)
-                messages.add(tuple(part for part in message if isinstance(part, str)))
+                message = tuple(part for part in message if isinstance(part, str))
+                if message:  # ids that templates put together, like those of terminations, can't be extracted
+                    messages.add(message)
         for path in (Path(settings.BASE_DIR) / app).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Call) and getattr(node.func, "id", None) in GETTEXT_FUNCTIONS:

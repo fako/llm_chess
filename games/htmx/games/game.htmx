@@ -1,6 +1,6 @@
 {% extends "base.htmx" %}
 {% from "games/partials/board.htmx" import game_title %}
-{% block title %}{{ game_title(game) }} · {{ _("site.name") }}{% endblock %}
+{% block title %}{{ game_title(game, request.user) }} · {{ _("site.name") }}{% endblock %}
 {% block scripts %}<script src="{{ static('puzzles/board.js') }}" defer></script>{% endblock %}
 {% block content %}
   {% include "games/partials/game.htmx" %}

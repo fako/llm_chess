@@ -346,15 +346,6 @@ msgstr "Daag een vriend uit"
 msgid "games.index.solo"
 msgstr "Speel tegen jezelf"
 
-msgid "games.construction.title"
-msgstr "In aanbouw"
-
-msgid "games.construction.intro"
-msgstr "Dit deel is nog niet klaar. Kom snel terug!"
-
-msgid "games.construction.ok"
-msgstr "OK"
-
 msgid "games.solo.title"
 msgstr "Speel tegen jezelf"
 
@@ -513,3 +504,75 @@ msgstr "Wit"
 
 msgid "games.solo.perspective.black"
 msgstr "Zwart"
+
+msgid "games.challenge.intro"
+msgstr "Je vriend krijgt een e-mail met een link naar de partij. Het lot bepaalt wie met wit speelt. Daarna hebben jullie voor elke zet drie dagen."
+
+msgid "games.challenge.email"
+msgstr "E-mailadres van je vriend"
+
+msgid "games.challenge.send"
+msgstr "Uitnodigen"
+
+msgid "games.challenge.sent"
+msgstr "Je uitnodiging aan %(email)s is onderweg."
+
+msgid "games.challenge.error.own_email"
+msgstr "Dit is je eigen e-mailadres."
+
+msgid "games.challenge.error.already_invited"
+msgstr "Je hebt deze vriend al uitgenodigd. Opnieuw uitnodigen kan zodra je vriend meedoet, of na drie dagen."
+
+msgid "games.challenge.error.too_many"
+msgstr "Je hebt te veel uitnodigingen openstaan. Wacht tot er vrienden reageren."
+
+msgid "games.challenge.error.not_sent"
+msgstr "De e-mail kon niet worden verstuurd. Probeer het later nog eens."
+
+msgid "games.list.invited"
+msgstr "Uitgenodigd"
+
+msgid "games.game.title_opponent"
+msgstr "%(username)s (partij %(number)s)"
+
+msgid "games.game.time_left"
+msgstr "nog %(time)s"
+
+msgid "games.termination.timeout"
+msgstr "tijd voorbij"
+
+msgid "games.invitation.title"
+msgstr "%(username)s daagt je uit voor een partij schaak"
+
+msgid "games.invitation.intro"
+msgstr "Het lot bepaalt wie met wit speelt. Jullie hebben voor elke zet drie dagen: wie er langer over doet, verliest de partij."
+
+msgid "games.invitation.account"
+msgstr "Log in of maak een account om te spelen."
+
+msgid "games.invitation.accept"
+msgstr "Aannemen en spelen"
+
+msgid "games.invitation.own_title"
+msgstr "Jouw uitnodiging"
+
+msgid "games.invitation.own"
+msgstr "De partij begint zodra %(email)s je uitnodiging aanneemt."
+
+msgid "games.invitation.used"
+msgstr "Iemand heeft deze uitnodiging al aangenomen."
+
+msgid "games.invitation.lapsed"
+msgstr "Deze uitnodiging is niet meer geldig, omdat die meer dan drie dagen geleden is verstuurd."
+
+msgid "games.mail.invitation.subject"
+msgstr "%(username)s daagt je uit voor een partij schaak"
+
+msgid "games.mail.invitation.body"
+msgstr "Hoi,\n\n%(username)s wil een partij schaak met je spelen op Schaak Plezier (%(variant)s). Open deze link binnen drie dagen om mee te doen:\n\n%(url)s\n\nWil je niet spelen? Dan kun je deze e-mail negeren."
+
+msgid "games.mail.reminder.subject"
+msgstr "Jij bent aan zet tegen %(username)s (partij %(number)s)"
+
+msgid "games.mail.reminder.body"
+msgstr "Hoi %(player)s,\n\n%(username)s wacht op je zet in partij %(number)s. Je hebt nog %(time_left)s: zonder zet voor %(deadline)s (UTC) verlies je de partij."

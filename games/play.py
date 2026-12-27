@@ -1,5 +1,5 @@
 """
-Runs games: starting them, playing moves and resigning. The database is the referee: every change locks the game row,
+Runs games: starting them, playing moves, resigning and running out of time. The database is the referee: every change locks the game row,
 so double clicks or two open tabs can't make two moves for the same turn.
 
 Stockfish has no say in how a game goes. Every move gets analysed in the background after it is saved (see tasks.py).
@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.utils import timezone
 
-from games.models import Color, Game, Move, Result, Status, Termination, Variant, color_name
+from games.models import RESPONSE_TIME, Color, Game, Move, Result, Status, Termination, Variant, color_name
 
 
 class Outcome(Enum):
@@ -31,20 +31,21 @@ TERMINATIONS = {
 }
 
 
-def next_number(user) -> int:
+def next_number(white, black) -> int:
     """
-    The number of the next game the user creates. Locks the user, so two games started at once get their own number.
+    The number of the next game between two players, whoever plays White, or of the next solo game of one player.
+    Locks the players, so two games started at once get their own number. The fixed order prevents deadlocks.
     """
-    get_user_model().objects.select_for_update().filter(pk=user.pk).first()
-    last = Game.objects.filter(created_by=user).aggregate(last=models.Max("number"))["last"]
+    list(get_user_model().objects.select_for_update().filter(pk__in=[white.pk, black.pk]).order_by("pk"))
+    last = Game.objects.filter(
+        models.Q(white=white, black=black) | models.Q(white=black, black=white)
+    ).aggregate(last=models.Max("number"))["last"]
     return (last or 0) + 1
 
 
 @transaction.atomic
-def start_solo_game(user, variant: str = Variant.STANDARD, chess960_number: int | None = None,
-                    perspective: str = Color.WHITE) -> Game:
+def _start_game(white, black, created_by, variant: str, chess960_number: int | None, **fields) -> Game:
     """
-    Starts a game where the user plays both sides, seen from the perspective of their choice.
     A Chess960 game without a number gets a random starting position.
     """
     if variant == Variant.CHESS960:
@@ -55,10 +56,26 @@ def start_solo_game(user, variant: str = Variant.STANDARD, chess960_number: int 
         chess960_number = None
         board = chess.Board()
     return Game.objects.create(
-        white=user, black=user, created_by=user, number=next_number(user), perspective=perspective,
+        white=white, black=black, created_by=created_by, number=next_number(white, black),
         variant=variant, chess960_number=chess960_number,
-        initial_fen=board.fen(), fen=board.fen(), turn=Color.WHITE,
+        initial_fen=board.fen(), fen=board.fen(), turn=Color.WHITE, **fields,
     )
+
+
+def start_solo_game(user, variant: str = Variant.STANDARD, chess960_number: int | None = None,
+                    perspective: str = Color.WHITE) -> Game:
+    """
+    Starts a game where the user plays both sides, seen from the perspective of their choice.
+    """
+    return _start_game(user, user, user, variant, chess960_number, perspective=perspective)
+
+
+def start_friend_game(challenger, friend, variant: str = Variant.STANDARD, chess960_number: int | None = None) -> Game:
+    """
+    Starts a game between two people. Chance decides who plays White, whose time to respond starts right away.
+    """
+    white, black = random.sample([challenger, friend], 2)
+    return _start_game(white, black, challenger, variant, chess960_number, deadline=timezone.now() + RESPONSE_TIME)
 
 
 def legal_moves(board: chess.Board) -> list[str]:
@@ -68,11 +85,30 @@ def legal_moves(board: chess.Board) -> list[str]:
     return [board.uci(move) for move in board.legal_moves]
 
 
-def _finish(game: Game, result: str, termination: str) -> None:
+def _finish(game: Game, result: str, termination: str, finished_at=None) -> None:
     game.status = Status.FINISHED
     game.result = result
     game.termination = termination
-    game.finished_at = timezone.now()
+    game.finished_at = finished_at or timezone.now()
+    game.deadline = None
+
+
+def end_if_overdue(game: Game) -> bool:
+    """
+    Ends the game in favour of the opponent when the player to move ran out of time. The game ended at its deadline,
+    however long it takes before somebody notices.
+    """
+    if not game.is_overdue:
+        return False
+    with transaction.atomic():
+        locked = Game.objects.select_for_update().get(pk=game.pk)
+        is_overdue = locked.is_overdue  # a move may have come in just before the lock
+        if is_overdue:
+            _finish(locked, Result.BLACK if locked.turn == Color.WHITE else Result.WHITE, Termination.TIMEOUT,
+                    finished_at=locked.deadline)
+            locked.save()
+    game.refresh_from_db()
+    return is_overdue
 
 
 def play_move(game: Game, user, uci: str) -> Outcome:
@@ -81,6 +117,7 @@ def play_move(game: Game, user, uci: str) -> Outcome:
     """
     from games.tasks import analyse_move
 
+    end_if_overdue(game)
     with transaction.atomic():
         locked = Game.objects.select_for_update().get(pk=game.pk)
         if not locked.is_active:
@@ -99,6 +136,8 @@ def play_move(game: Game, user, uci: str) -> Outcome:
                                      played_by=user)
         locked.fen = board.fen()
         locked.turn = color_name(board.turn)
+        locked.deadline = None if locked.is_solo else timezone.now() + RESPONSE_TIME
+        locked.reminded_at = None
         outcome = board.outcome()
         if outcome is not None:
             _finish(locked, outcome.result(), TERMINATIONS[outcome.termination])
@@ -112,6 +151,7 @@ def resign(game: Game, user) -> bool:
     """
     Ends the game in favour of the opponent of the user. In a solo game the side to move resigns.
     """
+    end_if_overdue(game)
     with transaction.atomic():
         locked = Game.objects.select_for_update().get(pk=game.pk)
         if not locked.is_active or not locked.is_player(user):

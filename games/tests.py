@@ -1,18 +1,24 @@
 import re
+from datetime import datetime, timedelta, timezone as datetime_timezone
 from pathlib import Path
+from smtplib import SMTPException
 from unittest import skipUnless
 from unittest.mock import patch
+from urllib.parse import quote
 
 import chess
 from django.conf import settings
-from django.test import TestCase
+from django.core import mail
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from waffle.testutils import override_flag
 
 from accounts.models import User
-from games import analysis, play
-from games.models import Color, Game, Move, Result, Status, Termination, Variant
+from games import analysis, invitations, play, reminders, tasks
+from games.models import RESPONSE_TIME, Color, Game, Invitation, Move, Result, Status, Termination, Variant
 from games.stats import game_stats
+from web.celery import app as celery_app
 
 
 FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"]
@@ -20,7 +26,7 @@ CASTLE_960 = "4k3/8/8/8/8/8/8/4K2R w K - 0 1"
 
 
 def create_game(**fields) -> Game:
-    return Game.objects.create(number=play.next_number(fields["created_by"]), **fields)
+    return Game.objects.create(number=play.next_number(fields["white"], fields["black"]), **fields)
 
 
 def play_line(game: Game, user, line: list[str]) -> None:
@@ -49,10 +55,17 @@ class TestPlay(TestCase):
         self.assertEqual(list(Game.objects.your_move(self.user)), [game])
         self.assertFalse(Game.objects.waiting(self.user).exists())
 
-    def test_games_are_numbered_per_user(self, delay):
+    def test_games_are_numbered_per_opponent(self, delay):
         self.assertEqual([play.start_solo_game(self.user).number for _ in range(3)], [1, 2, 3])
         self.assertEqual(play.start_solo_game(self.friend).number, 1)
-        self.assertEqual(self.duel().number, 4)
+        self.assertEqual(self.duel().number, 1)
+        self.assertEqual(play.start_friend_game(self.friend, self.user).number, 2, "whoever starts the game")
+        other = User.objects.create_user("other")
+        self.assertEqual(play.start_friend_game(self.user, other).number, 1)
+        board = chess.Board()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Game.objects.create(number=1, white=self.friend, black=self.user, created_by=self.friend,
+                                initial_fen=board.fen(), fen=board.fen())
 
     def test_start_chess960_game(self, delay):
         game = play.start_solo_game(self.user, Variant.CHESS960, 123)
@@ -131,6 +144,259 @@ class TestPlay(TestCase):
         self.assertFalse(play.resign(game, stranger))
         self.assertTrue(play.resign(game, self.user), "players may resign when it's not their turn")
         self.assertEqual(game.result, Result.BLACK)
+
+    def test_chance_decides_the_colors(self, delay):
+        whites = {play.start_friend_game(self.user, self.friend).white for _ in range(40)}
+        self.assertEqual(whites, {self.user, self.friend})
+
+    def test_every_move_gives_the_opponent_three_days(self, delay):
+        game = play.start_friend_game(self.user, self.friend)
+        self.assertAlmostEqual(game.deadline, timezone.now() + timedelta(days=3), delta=timedelta(minutes=1))
+        Game.objects.filter(pk=game.pk).update(deadline=timezone.now() + timedelta(hours=1), reminded_at=timezone.now())
+        play_line(game, game.white, ["e2e4"])
+        self.assertAlmostEqual(game.deadline, timezone.now() + timedelta(days=3), delta=timedelta(minutes=1))
+        self.assertIsNone(game.reminded_at, "the next turn gets a reminder of its own")
+        play.resign(game, game.white)
+        self.assertIsNone(game.deadline)
+        self.assertIsNone(play.start_solo_game(self.user).deadline)
+
+    def test_not_responding_loses_the_game(self, delay):
+        game = play.start_friend_game(self.user, self.friend)
+        play_line(game, game.white, ["e2e4"])
+        deadline = timezone.now() - timedelta(minutes=1)
+        Game.objects.filter(pk=game.pk).update(deadline=deadline)
+        game.refresh_from_db()
+        self.assertEqual(play.play_move(game, game.black, "e7e5"), play.Outcome.FINISHED, "this move is too late")
+        self.assertEqual((game.status, game.result, game.termination),
+                         (Status.FINISHED, Result.WHITE, Termination.TIMEOUT))
+        self.assertEqual(game.finished_at, deadline)
+        self.assertEqual(game.moves.count(), 1)
+        self.assertEqual(game_stats(game.white).won, 1)
+
+    def test_late_resignation_changes_nothing(self, delay):
+        game = play.start_friend_game(self.user, self.friend)
+        Game.objects.filter(pk=game.pk).update(deadline=timezone.now() - timedelta(minutes=1))
+        game.refresh_from_db()
+        self.assertFalse(play.resign(game, game.black))
+        self.assertEqual((game.result, game.termination), (Result.BLACK, Termination.TIMEOUT))
+
+    def test_task_ends_overdue_games_only(self, delay):
+        late, busy = [play.start_friend_game(self.user, self.friend) for _ in range(2)]
+        solo = play.start_solo_game(self.user)
+        Game.objects.filter(pk=late.pk).update(deadline=timezone.now() - timedelta(days=1))
+        tasks.end_overdue_games()
+        statuses = {game.pk: game.status for game in Game.objects.all()}
+        self.assertEqual(statuses, {late.pk: Status.FINISHED, busy.pk: Status.ACTIVE, solo.pk: Status.ACTIVE})
+
+
+@override_settings(PUBLIC_URL="https://chess.example.com")
+class TestReminders(TestCase):
+
+    NOON = datetime(2027, 1, 10, 12, tzinfo=datetime_timezone.utc)
+
+    def setUp(self):
+        self.user = User.objects.create_user("player", email="player@example.com")
+        self.friend = User.objects.create_user("friend", email="friend@example.com")
+
+    def start(self, deadline: datetime) -> Game:
+        game = play.start_friend_game(self.user, self.friend)
+        Game.objects.filter(pk=game.pk).update(deadline=deadline)
+        game.refresh_from_db()
+        return game
+
+    def run_schedule(self, now: datetime) -> None:
+        with patch("django.utils.timezone.now", return_value=now), \
+                patch("games.tasks.send_reminder.delay", side_effect=tasks.send_reminder):
+            tasks.send_reminders()
+
+    def test_one_reminder_with_at_least_twelve_hours_left(self):
+        # Every deadline in a day and a half, against runs that start with a different delay every time
+        games = [self.start(self.NOON + timedelta(minutes=20 * step + 1)) for step in range(36 * 3, 72 * 3)]
+        delays = [2, 0, 45, 1, 30, 0, 3]
+        with patch("games.mail.send_reminder") as send:
+            for run, delay in enumerate(delays):
+                now = self.NOON + timedelta(hours=12 * run, seconds=delay)
+                sent_before = send.call_count
+                self.run_schedule(now)
+                for call in send.call_args_list[sent_before:]:
+                    left = call.args[0].deadline - now
+                    self.assertGreater(left, timedelta(hours=12))
+                    self.assertLess(left, timedelta(hours=24, minutes=5))
+            reminded = [call.args[0].pk for call in send.call_args_list]
+        self.assertCountEqual(reminded, [game.pk for game in games], "everybody gets exactly one reminder")
+
+    def test_games_in_between_two_runs_are_not_forgotten(self):
+        # At noon there are 24 hours and a second left, and the run at midnight starts two seconds late
+        self.start(self.NOON + timedelta(hours=24, seconds=1))
+        for now in (self.NOON, self.NOON + timedelta(hours=12, seconds=2)):
+            self.run_schedule(now)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_late_run_does_not_repeat_reminders(self):
+        self.start(self.NOON + timedelta(hours=25))
+        for now in (self.NOON + timedelta(hours=2), self.NOON + timedelta(hours=12)):
+            self.run_schedule(now)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_reminder_email(self):
+        game = self.start(self.NOON + timedelta(hours=18))
+        User.objects.filter(pk=game.white_id).update(language="nl")
+        self.run_schedule(self.NOON)
+        email, = mail.outbox
+        self.assertEqual(email.to, [game.white.email], "White is to move")
+        self.assertEqual(email.subject, f"Jij bent aan zet tegen {game.black.username} (partij 1)")
+        self.assertIn(f"https://chess.example.com/nl/games/{game.pk}/", email.body)
+        self.assertIn("18\xa0uur", email.body)
+        self.assertIn("11 januari 2027 06:00 (UTC)", email.body)
+
+    @override_settings(PUBLIC_URL="")
+    def test_reminder_without_public_url(self):
+        self.start(self.NOON + timedelta(hours=18))
+        self.run_schedule(self.NOON)
+        self.assertIn("is waiting for your move in game 1", mail.outbox[0].body)
+        self.assertNotIn("/games/", mail.outbox[0].body)
+
+    def test_no_reminder_after_a_move(self):
+        game = self.start(timezone.now() + timedelta(hours=18))
+        old_deadline = game.deadline
+        with patch("games.tasks.analyse_move.delay"):
+            play_line(game, game.white, ["e2e4"])
+        self.assertFalse(reminders.remind(game.pk, old_deadline))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_failed_reminder_can_be_tried_again(self):
+        game = self.start(timezone.now() + timedelta(hours=18))
+        with patch("games.mail.send_mail", side_effect=SMTPException), self.assertRaises(SMTPException):
+            reminders.remind(game.pk, game.deadline)
+        self.assertTrue(reminders.remind(game.pk, game.deadline))
+        self.assertFalse(reminders.remind(game.pk, game.deadline))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_players_without_email(self):
+        User.objects.update(email="")
+        self.start(self.NOON + timedelta(hours=18))
+        self.run_schedule(self.NOON)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_schedule_names_existing_tasks(self):
+        for entry in celery_app.conf.beat_schedule.values():
+            self.assertIn(entry["task"], celery_app.tasks)
+
+
+@override_settings(PUBLIC_URL="https://chess.example.com")
+class TestInvitations(TestCase):
+
+    CHALLENGE = {"email": "friend@example.com", "variant": "standard"}
+
+    def setUp(self):
+        self.user = User.objects.create_user("player", email="player@example.com")
+        self.friend = User.objects.create_user("friend", email="friend@example.com")
+        self.client.force_login(self.user)
+
+    def lapse(self) -> None:
+        Invitation.objects.update(created_at=timezone.now() - RESPONSE_TIME)
+
+    def test_challenge_and_accept(self):
+        response = self.client.post("/en/games/challenge/", {**self.CHALLENGE, "variant": "chess960"}, follow=True)
+        self.assertRedirects(response, "/en/games/waiting/")
+        self.assertContains(response, "Your invitation to friend@example.com is on its way.")
+        self.assertContains(response, "Invited")
+        self.assertRegex(self.client.get("/en/games/").content.decode(), r"Waiting for your opponent</span>\s*<span[^>]*>1<")
+        email, = mail.outbox
+        self.assertEqual(email.to, ["friend@example.com"])
+        self.assertEqual(email.subject, "player challenges you to a game of chess")
+        self.assertIn("(Chess960)", email.body)
+        link = re.search(r"https://chess\.example\.com(/en/games/invitations/\S+)", email.body)[1]
+        self.assertContains(self.client.get(link), "The game starts once friend@example.com accepts")
+        self.client.post(link)
+        self.assertFalse(Game.objects.exists(), "people can't accept their own invitations")
+
+        self.client.force_login(self.friend)
+        response = self.client.get(link)
+        self.assertContains(response, "player challenges you to a game of chess")
+        self.assertFalse(Game.objects.exists(), "opening the link is not enough")
+        response = self.client.post(link)
+        game = Game.objects.get()
+        self.assertRedirects(response, f"/en/games/{game.pk}/")
+        self.assertEqual({game.white, game.black}, {self.user, self.friend})
+        self.assertEqual((game.created_by, game.variant), (self.user, Variant.CHESS960))
+        self.assertIsNotNone(game.chess960_number)
+        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "player (game 1)")
+        self.assertRedirects(self.client.get(link), f"/en/games/{game.pk}/", msg_prefix="the link leads to the game")
+        self.assertRedirects(self.client.post(link), link, target_status_code=302)
+        self.assertEqual(Game.objects.count(), 1)
+
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "friend (game 1)")
+        self.assertRedirects(self.client.get(link), f"/en/games/{game.pk}/")
+        self.assertNotContains(self.client.get("/en/games/waiting/"), "Invited")
+        self.client.force_login(User.objects.create_user("stranger"))
+        self.assertContains(self.client.get(link), "already accepted")
+        self.assertEqual(self.client.get(f"/en/games/{game.pk}/").status_code, 404)
+
+    def test_people_do_not_choose_colors(self):
+        self.client.post("/en/games/challenge/", {**self.CHALLENGE, "perspective": "white", "color": "white"})
+        with patch("games.play.random.sample", return_value=[self.friend, self.user]):
+            game = invitations.accept(Invitation.objects.get(), self.friend)
+        self.assertEqual((game.white, game.black), (self.friend, self.user))
+        for user, corner in ((self.friend, "a8"), (self.user, "h1")):
+            self.client.force_login(user)
+            squares = re.findall(r'data-square="([a-h][1-8])"', self.client.get(f"/en/games/{game.pk}/").content.decode())
+            self.assertEqual(squares[0], corner, "players see their own side at the bottom")
+
+    def test_chosen_starting_position(self):
+        self.client.post("/en/games/challenge/", {**self.CHALLENGE, "variant": "chess960", "chess960_number": "0"})
+        self.assertEqual(invitations.accept(Invitation.objects.get(), self.friend).chess960_number, 0)
+
+    def test_visitors_without_an_account(self):
+        self.client.post("/nl/games/challenge/", self.CHALLENGE)
+        self.assertIn("daagt je uit", mail.outbox[0].subject)
+        link = f"/nl/games/invitations/{Invitation.objects.get().pk}/"
+        self.assertIn(link, mail.outbox[0].body)
+        self.client.logout()
+        response = self.client.get(link)
+        self.assertContains(response, "player daagt je uit voor een partij schaak")
+        back = quote(link, safe="")
+        for page in ("signup", "login"):
+            self.assertContains(response, f'href="/nl/accounts/{page}/?next={back}"', count=2,
+                                msg_prefix="in the menu and on the page")
+        self.assertRedirects(self.client.post(link), f"/nl/accounts/login/?next={link}")
+        self.assertFalse(Game.objects.exists())
+        self.client.force_login(self.friend)
+        self.client.post(link)
+        self.friend.refresh_from_db()
+        self.assertEqual(self.friend.language, "nl", "reminders follow the language people play in")
+        self.client.logout()
+        self.assertRedirects(self.client.get(link), f"/nl/accounts/login/?next={link}")
+
+    def test_lapsed_invitation(self):
+        self.client.post("/en/games/challenge/", self.CHALLENGE)
+        self.lapse()
+        invitation = Invitation.objects.get()
+        self.assertNotContains(self.client.get("/en/games/waiting/"), "Invited")
+        self.client.force_login(self.friend)
+        self.assertContains(self.client.get(f"/en/games/invitations/{invitation.pk}/"), "no longer valid")
+        self.assertIsNone(invitations.accept(invitation, self.friend))
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.post("/en/games/challenge/", self.CHALLENGE), "/en/games/waiting/")
+
+    def test_refused_challenges(self):
+        def refused(message: str, **data) -> None:
+            response = self.client.post("/en/games/challenge/", {**self.CHALLENGE, **data})
+            self.assertContains(response, message, status_code=400, html=False)
+            self.assertRegex(response.content.decode(), r'aria-labelledby="challenge-dialog-title" data-open-on-load')
+
+        refused("This is your own email address.", email="Player@example.com")
+        refused("Enter a valid email address.", email="nonsense")
+        refused("less than or equal to 959", variant="chess960", chess960_number="960")
+        with patch("games.mail.send_mail", side_effect=SMTPException):
+            refused("send the email. Please try again later.")
+        self.assertFalse(Invitation.objects.exists(), "an invitation without an email is no use to anybody")
+        self.client.post("/en/games/challenge/", self.CHALLENGE)
+        refused("You already invited this friend.", email="FRIEND@example.com")
+        with patch("games.invitations.MAX_OPEN_INVITATIONS", 1):
+            refused("too many open invitations", email="other@example.com")
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class TestStats(TestCase):
@@ -231,7 +497,7 @@ class TestViews(TestCase):
     def test_index(self, delay):
         response = self.client.get("/en/games/")
         for text in ("Your move", "Waiting for your opponent", "Finished games", "Challenge a friend",
-                     "Play yourself", "Under construction"):
+                     "Play yourself", "Your friend's email address"):
             self.assertContains(response, text)
 
     def test_start_and_play(self, delay):
@@ -290,6 +556,19 @@ class TestViews(TestCase):
     def test_standard_game_ignores_number(self, delay):
         self.client.post("/en/games/solo/", {"variant": "standard", "chess960_number": "12", "perspective": "white"})
         self.assertIsNone(Game.objects.get().chess960_number)
+
+    def test_time_left(self, delay):
+        friend = User.objects.create_user("friend")
+        with patch("games.play.random.sample", return_value=[friend, self.user]):
+            game = play.start_friend_game(self.user, friend)
+        Game.objects.filter(pk=game.pk).update(deadline=timezone.now() + timedelta(days=2, hours=5))
+        for path in (f"/en/games/{game.pk}/", "/en/games/waiting/"):
+            response = self.client.get(path)
+            self.assertContains(response, "friend (game 1)")
+            self.assertContains(response, "2\xa0days left")
+        Game.objects.filter(pk=game.pk).update(deadline=timezone.now())
+        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "Black won · out of time",
+                            msg_prefix="opening a game ends it when time is up, also without the worker")
 
     def test_only_players_see_a_game(self, delay):
         game = play.start_solo_game(User.objects.create_user("other"))

@@ -18,8 +18,10 @@
   </div>
 {%- endmacro %}
 
-{% macro game_title(game) -%}
-  {{ _("games.game.title", number=game.number) }}
+{# Games are named after the opponent of the user who looks at them. Solo games only have a number. #}
+{% macro game_title(game, user) -%}
+  {%- if game.is_solo %}{{ _("games.game.title", number=game.number) }}
+  {%- else %}{{ _("games.game.title_opponent", username=game.opponent(user).get_username(), number=game.number) }}{% endif -%}
 {%- endmacro %}
 
 {# Who plays, and the variant when it isn't standard chess #}

@@ -1,6 +1,7 @@
 {% extends "base.htmx" %}
 {% from "games/partials/board.htmx" import game_title, game_info, result_text %}
-{% set heading = _("games.index.your_move") if kind == "your_move" else _("games.index.finished") %}
+{% set heading = {"your_move": _("games.index.your_move"), "waiting": _("games.index.waiting"),
+                  "finished": _("games.index.finished")}[kind] %}
 {% block title %}{{ heading }} · {{ _("site.name") }}{% endblock %}
 {% block content %}
   <div class="space-y-5">
@@ -13,21 +14,34 @@
           <a href="{{ url('games:game' if game.is_active else 'games:review', kwargs={'pk': game.pk}) }}"
              class="flex items-center justify-between gap-4 p-4 hover:bg-paper">
             <div class="min-w-0">
-              <div class="truncate font-medium">{{ game_title(game) }}</div>
+              <div class="truncate font-medium">{{ game_title(game, request.user) }}</div>
               <div class="text-sm text-muted">{{ game_info(game) }}</div>
             </div>
             <div class="shrink-0 text-right text-xs text-muted">
               {% if game.is_active %}
                 {{ _("games.game.white_to_move") if game.turn == 'white' else _("games.game.black_to_move") }}
+                {% if game.deadline %}<div>{{ _("games.game.time_left", time=game.time_left) }}</div>{% endif %}
               {% else %}
                 {{ result_text(game) }}
               {% endif %}
             </div>
           </a>
         </li>
-      {% else %}
-        <li class="p-4 text-muted">{{ _("games.list.empty") }}</li>
       {% endfor %}
+      {% for invitation in invitations %}
+        <li class="flex items-center justify-between gap-4 p-4">
+          <div class="min-w-0">
+            <div class="truncate font-medium">{{ invitation.email }}</div>
+            <div class="text-sm text-muted">
+              {% if invitation.is_chess960 %}{{ _("games.solo.chess960") }}{% else %}{{ _("games.variant.standard") }}{% endif %}
+            </div>
+          </div>
+          <div class="shrink-0 text-right text-xs text-muted">{{ _("games.list.invited") }}</div>
+        </li>
+      {% endfor %}
+      {% if not games and not invitations %}
+        <li class="p-4 text-muted">{{ _("games.list.empty") }}</li>
+      {% endif %}
     </ul>
   </div>
 {% endblock %}

@@ -61,8 +61,8 @@
                 <button class="block w-full px-4 py-3 text-left hover:bg-paper">{{ _("web.menu.sign_out") }}</button>
               </form>
             {% else %}
-              {# Come back to the puzzle after logging in, but not to the login page itself #}
-              {% set back = '?' ~ {'next': request.path}|urlencode if request.resolver_match and request.resolver_match.app_name == 'puzzles' else '' %}
+              {# Come back to the puzzle or invitation after logging in, but not to the login page itself #}
+              {% set back = '?' ~ {'next': request.path}|urlencode if request.resolver_match and request.resolver_match.app_name in ('puzzles', 'games') else '' %}
               <div class="border-t border-line">
                 <a href="{{ url('accounts:login') }}{{ back }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.log_in") }}</a>
                 <a href="{{ url('accounts:signup') }}{{ back }}" class="block px-4 py-3 hover:bg-paper">{{ _("web.menu.sign_up") }}</a>

@@ -1,12 +1,17 @@
+from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Greatest, Least
+from django.utils import timezone
+from django.utils.timesince import timeuntil
 
 import chess
 
 
 STANDARD_CHESS960_NUMBER = 518  # the standard starting position in the Chess960 numbering
+RESPONSE_TIME = timedelta(days=3)  # how long people have to answer a move or an invitation
 
 
 class Color(models.TextChoices):
@@ -32,7 +37,8 @@ class Result(models.TextChoices):
 
 class Termination(models.TextChoices):
     """
-    How a game ended. All but resignation end the game by themselves, as python-chess's Board.outcome() detects them.
+    How a game ended. All but resignation and timeout follow from the position, as python-chess's Board.outcome()
+    detects them.
     """
     CHECKMATE = "checkmate", "Checkmate"
     STALEMATE = "stalemate", "Stalemate"
@@ -40,6 +46,7 @@ class Termination(models.TextChoices):
     SEVENTYFIVE_MOVES = "seventyfive_moves", "75-move rule"
     FIVEFOLD_REPETITION = "fivefold_repetition", "Fivefold repetition"
     RESIGNATION = "resignation", "Resignation"
+    TIMEOUT = "timeout", "Timeout"
 
 
 def color_name(color: chess.Color) -> str:
@@ -71,6 +78,12 @@ class GameQuerySet(models.QuerySet):
     def finished(self, user) -> "GameQuerySet":
         return self.filter(status=Status.FINISHED).of_user(user)
 
+    def overdue(self) -> "GameQuerySet":
+        """
+        Active games where the player to move ran out of time.
+        """
+        return self.filter(status=Status.ACTIVE, deadline__lte=timezone.now())
+
 
 class Game(models.Model):
     """
@@ -83,7 +96,7 @@ class Game(models.Model):
     black = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                               related_name="games_as_black", help_text="Empty while the seat is still open.")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_games")
-    number = models.PositiveIntegerField(help_text="Counts the games of the user who created them: Game 1, Game 2 …")
+    number = models.PositiveIntegerField(help_text="Counts the games between the same two players, or the solo games of a user.")
     perspective = models.CharField(max_length=5, choices=Color.choices, default=Color.WHITE,
                                    help_text="The side at the bottom of the board in a solo game. "
                                              "In other games players see their own side at the bottom.")
@@ -95,6 +108,11 @@ class Game(models.Model):
     fen = models.CharField(max_length=100, help_text="The current position.")
     turn = models.CharField(max_length=5, choices=Color.choices, default=Color.WHITE,
                             help_text="The side to move in the current position.")
+    deadline = models.DateTimeField(null=True, blank=True,
+                                    help_text="When the side to move loses the game by not moving. "
+                                              "Empty for solo games and finished games.")
+    reminded_at = models.DateTimeField(null=True, blank=True,
+                                       help_text="When the side to move got a reminder about the current turn.")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     result = models.CharField(max_length=7, choices=Result.choices, blank=True)
     termination = models.CharField(max_length=25, choices=Termination.choices, blank=True)
@@ -111,7 +129,9 @@ class Game(models.Model):
             models.Index(fields=["status", "black", "turn"], name="game_status_black_turn"),
         ]
         constraints = [
-            models.UniqueConstraint(fields=["created_by", "number"], name="unique_game_number"),
+            # The same two players share a count, whoever plays White
+            models.UniqueConstraint(Least("white", "black"), Greatest("white", "black"), "number",
+                                    name="unique_game_number_per_pair"),
             models.CheckConstraint(
                 condition=models.Q(chess960_number__isnull=True) | models.Q(chess960_number__lte=959),
                 name="game_chess960_number_range",
@@ -119,7 +139,7 @@ class Game(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"Game {self.number} of {self.created_by}"
+        return f"Game {self.number} of {self.white} and {self.black}"
 
     @property
     def is_solo(self) -> bool:
@@ -132,6 +152,17 @@ class Game(models.Model):
     @property
     def is_active(self) -> bool:
         return self.status == Status.ACTIVE
+
+    @property
+    def is_overdue(self) -> bool:
+        return self.is_active and self.deadline is not None and self.deadline <= timezone.now()
+
+    @property
+    def time_left(self) -> str:
+        """
+        How long the side to move still has in the active language, rounded down: "2 days".
+        """
+        return timeuntil(self.deadline, timezone.now(), depth=1) if self.deadline else ""
 
     def new_board(self) -> chess.Board:
         return chess.Board(self.initial_fen, chess960=self.is_chess960)
@@ -168,6 +199,46 @@ class Game(models.Model):
         if self.result == Result.BLACK:
             return Color.BLACK
         return None
+
+
+class InvitationQuerySet(models.QuerySet):
+
+    def open(self) -> "InvitationQuerySet":
+        return self.filter(game__isnull=True, created_at__gt=timezone.now() - RESPONSE_TIME)
+
+
+class Invitation(models.Model):
+    """
+    A challenge sent to an email address. The game only starts once somebody accepts, because until then we don't know
+    who the opponent is, or whether they have an account. The id is the secret in the link of the email: whoever has the
+    link may accept. Invitations that nobody accepts in time lapse without a winner.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invitations")
+    email = models.EmailField()
+    variant = models.CharField(max_length=10, choices=Variant.choices, default=Variant.STANDARD)
+    chess960_number = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Empty for a random starting position, which is drawn when the game starts."
+    )
+    game = models.OneToOneField(Game, on_delete=models.CASCADE, null=True, blank=True, related_name="invitation",
+                                help_text="The game that started when the invitation was accepted.")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = InvitationQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Invitation of {self.created_by} to {self.email}"
+
+    @property
+    def is_chess960(self) -> bool:
+        return self.variant == Variant.CHESS960
+
+    @property
+    def is_open(self) -> bool:
+        return self.game_id is None and self.created_at > timezone.now() - RESPONSE_TIME
 
 
 class Move(models.Model):

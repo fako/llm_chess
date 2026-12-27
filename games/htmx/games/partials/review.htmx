@@ -11,7 +11,7 @@
 } %}
 <div id="review" class="space-y-4">
   <div>
-    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game) }}</h1>
+    <h1 class="min-w-0 truncate font-serif text-2xl">{{ game_title(game, request.user) }}</h1>
     <p class="text-sm text-muted">{{ game_info(game) }} · {{ result_text(game) }}</p>
   </div>
 

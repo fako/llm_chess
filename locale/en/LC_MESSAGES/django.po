@@ -346,15 +346,6 @@ msgstr "Challenge a friend"
 msgid "games.index.solo"
 msgstr "Play yourself"
 
-msgid "games.construction.title"
-msgstr "Under construction"
-
-msgid "games.construction.intro"
-msgstr "This part isn't ready yet. Check back soon!"
-
-msgid "games.construction.ok"
-msgstr "OK"
-
 msgid "games.solo.title"
 msgstr "Play yourself"
 
@@ -513,3 +504,75 @@ msgstr "White"
 
 msgid "games.solo.perspective.black"
 msgstr "Black"
+
+msgid "games.challenge.intro"
+msgstr "Your friend gets an email with a link to the game. Chance decides who plays White. After that you each have three days for every move."
+
+msgid "games.challenge.email"
+msgstr "Your friend's email address"
+
+msgid "games.challenge.send"
+msgstr "Invite"
+
+msgid "games.challenge.sent"
+msgstr "Your invitation to %(email)s is on its way."
+
+msgid "games.challenge.error.own_email"
+msgstr "This is your own email address."
+
+msgid "games.challenge.error.already_invited"
+msgstr "You already invited this friend. You can invite them again once they accept, or after three days."
+
+msgid "games.challenge.error.too_many"
+msgstr "You have too many open invitations. Wait until some friends respond."
+
+msgid "games.challenge.error.not_sent"
+msgstr "We couldn't send the email. Please try again later."
+
+msgid "games.list.invited"
+msgstr "Invited"
+
+msgid "games.game.title_opponent"
+msgstr "%(username)s (game %(number)s)"
+
+msgid "games.game.time_left"
+msgstr "%(time)s left"
+
+msgid "games.termination.timeout"
+msgstr "out of time"
+
+msgid "games.invitation.title"
+msgstr "%(username)s challenges you to a game of chess"
+
+msgid "games.invitation.intro"
+msgstr "Chance decides who plays White. You each have three days for every move: whoever takes longer loses the game."
+
+msgid "games.invitation.account"
+msgstr "Log in or sign up to play."
+
+msgid "games.invitation.accept"
+msgstr "Accept and play"
+
+msgid "games.invitation.own_title"
+msgstr "Your invitation"
+
+msgid "games.invitation.own"
+msgstr "The game starts once %(email)s accepts your invitation."
+
+msgid "games.invitation.used"
+msgstr "Somebody already accepted this invitation."
+
+msgid "games.invitation.lapsed"
+msgstr "This invitation is no longer valid, because it was sent more than three days ago."
+
+msgid "games.mail.invitation.subject"
+msgstr "%(username)s challenges you to a game of chess"
+
+msgid "games.mail.invitation.body"
+msgstr "Hi,\n\n%(username)s wants to play a game of chess with you on Chess Fun (%(variant)s). Open this link within three days to accept:\n\n%(url)s\n\nIf you don't want to play, you can ignore this email."
+
+msgid "games.mail.reminder.subject"
+msgstr "It's your move against %(username)s (game %(number)s)"
+
+msgid "games.mail.reminder.body"
+msgstr "Hi %(player)s,\n\n%(username)s is waiting for your move in game %(number)s. You have %(time_left)s left: without a move before %(deadline)s (UTC) you lose the game."
