@@ -606,6 +606,28 @@ class TestViews(TestCase):
         solo = play.start_solo_game(self.user)
         self.assertNotContains(self.client.get(f"/en/games/{solo.pk}/"), "every 10s")
 
+    def test_board_shows_check_and_mate(self, delay):
+        def king_square(response, square):
+            return re.search(rf'data-square="{square}"[^>]*class="([^"]*)"', response.content.decode(), re.S).group(1)
+
+        game = play.start_solo_game(self.user)
+        play_line(game, self.user, ["e2e4", "f7f6", "d2d4", "g7g5"])
+        self.assertNotIn("check", king_square(self.client.get(f"/en/games/{game.pk}/"), "e8"))
+        play_line(game, self.user, ["d1h5"])
+        response = self.client.get(f"/en/games/{game.pk}/")
+        self.assertNotIn("check", king_square(response, "e8"), "fool's mate is mate, not merely check")
+        self.assertIn("mate", king_square(response, "e8"))
+        response = self.client.get(f"/en/games/{game.pk}/review/")
+        self.assertIn("mate", king_square(response, "e8"), "the review shows it too")
+
+        game = play.start_solo_game(self.user)
+        play_line(game, self.user, ["e2e4", "d7d5", "f1b5"])
+        response = self.client.get(f"/en/games/{game.pk}/")
+        self.assertIn("check", king_square(response, "e8"))
+        self.assertNotIn("mate", king_square(response, "e8"))
+        response = self.client.get(f"/en/games/{game.pk}/?ply=2")
+        self.assertNotIn("check", king_square(response, "e8"), "earlier positions show their own state")
+
     def test_step_through_a_game_in_progress(self, delay):
         game = play.start_solo_game(self.user)
         play_line(game, self.user, ["e2e4", "e7e5", "g1f3"])

@@ -38,6 +38,8 @@
 .square.light { background: #F1E9DA; }
 .square.dark { background: #C9AE88; }
 .square.last-move::before,
+.square.check::before,
+.square.mate::before,
 .square.selected::before,
 .square.hint::before,
 .square.wrong::before {
@@ -45,6 +47,8 @@
   @apply absolute inset-0;
 }
 .square.last-move::before { background: rgba(214, 178, 82, 0.45); }
+.square.check::before { background: rgba(230, 126, 34, 0.8); }
+.square.mate::before { background: rgba(139, 26, 26, 0.85); }
 .square.selected::before { background: rgba(139, 94, 60, 0.45); }
 .square.hint::before { background: rgba(125, 148, 97, 0.55); }
 .square.wrong::before { background: rgba(184, 80, 63, 0.55); animation: wrong-fade 1.6s ease-out forwards; }

@@ -70,6 +70,9 @@ def _squares(board: chess.Board, orientation: chess.Color, movable: chess.Color 
     ranks = range(7, -1, -1) if orientation == chess.WHITE else range(8)
     files = range(8) if orientation == chess.WHITE else range(7, -1, -1)
     highlighted = [last_move.from_square, last_move.to_square] if last_move else []
+    # The king of the side to move stands out when it's in check, and more so when it's mate
+    checked = board.king(board.turn) if board.is_check() else None
+    mated = checked is not None and board.is_checkmate()
     squares = []
     for row, rank in enumerate(ranks):
         for column, file in enumerate(files):
@@ -83,6 +86,8 @@ def _squares(board: chess.Board, orientation: chess.Color, movable: chess.Color 
                 "rank_label": str(rank + 1) if column == 0 else None,
                 "file_label": chess.FILE_NAMES[file] if row == 7 else None,
                 "is_last_move": square in highlighted,
+                "is_check": square == checked and not mated,
+                "is_mate": square == checked and mated,
             })
     return squares
 

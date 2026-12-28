@@ -6,7 +6,7 @@
                 {% if square.piece %}data-piece="{{ square.piece }}"{% endif %}
                 {% if square.is_own %}data-own{% endif %}
                 aria-label="{{ square.name }}"
-                class="square {{ 'light' if square.is_light else 'dark' }}{{ ' occupied' if square.piece }}{{ ' last-move' if square.is_last_move }}">
+                class="square {{ 'light' if square.is_light else 'dark' }}{{ ' occupied' if square.piece }}{{ ' last-move' if square.is_last_move }}{{ ' check' if square.is_check }}{{ ' mate' if square.is_mate }}">
           {% if square.piece %}
             <svg class="piece" viewBox="0 0 45 45" aria-hidden="true"><use href="#{{ piece_id(square.piece) }}"></use></svg>
           {% endif %}
