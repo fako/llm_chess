@@ -125,27 +125,29 @@ def label(line: dict, played: dict, is_best: bool) -> str:
     return Label.SIMILAR
 
 
-def format_score(score: dict) -> str:
+def format_score(score: dict, color: str, viewpoint: str) -> str:
     """
-    A score for people, like +0.27 or M3 (mates in 3) or -M2 (gets mated in 2).
+    A score for people, from the point of view of the side at the bottom of the board, the same for every move of a game:
+    +0.27 is good for that side and -0.27 for the other. M3 means that side mates in 3, -M2 that it gets mated in 2.
+    Scores are stored from the point of view of the side that moved (color), so they turn around for the other side.
     """
+    sign = 1 if color == viewpoint else -1
     if score.get("mate") is not None:
-        mate = score["mate"]
+        mate = sign * score["mate"]
         return f"M{mate}" if mate > 0 else f"-M{-mate}"
-    return f"{(score.get('cp') or 0) / 100:+.2f}"
+    return f"{sign * (score.get('cp') or 0) / 100:+.2f}"
 
 
-def candidates(analysis: dict | None) -> list[dict]:
+def candidates(analysis: dict | None, color: str, viewpoint: str) -> list[dict]:
     """
-    Stockfish's moves and the move played, best first, each with its label and score for display.
+    The move played first, then Stockfish's moves best first, each with its label and score for display.
+    Color is the side that made the move and viewpoint the side whose point of view the scores take (see format_score).
     """
     if not analysis:
         return []
     played = analysis["played"]
     rows = [{**line, "label": label(line, played, index == 0)} for index, line in enumerate(analysis["lines"])]
-    if not any(row["label"] == Label.PLAYED for row in rows):
-        rows.append({**played, "label": Label.PLAYED})
-        rows.sort(key=comparable, reverse=True)
+    rows = [{**played, "label": Label.PLAYED}] + [row for row in rows if row["label"] != Label.PLAYED]
     for row in rows:
-        row["score"] = format_score(row)
+        row["score"] = format_score(row, color, viewpoint)
     return rows

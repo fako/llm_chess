@@ -32,6 +32,12 @@
 
   {{ chessboard(squares) }}
 
+  {# Brings in the moves of the opponent, or the end of the game, while the tab is in view. Keeps the move on view. #}
+  {% if game.is_active and not game.is_solo %}
+    {% set poll_url = game_url ~ '?since=' ~ version ~ ('&ply=' ~ ply if ply < last_ply else '') %}
+    <div hidden hx-get="{{ poll_url }}" hx-trigger="every 10s [!document.hidden]" hx-target="#game" hx-swap="outerHTML"></div>
+  {% endif %}
+
   {# The step buttons in the middle, the menu on the right, and an empty column on the left to keep them centred #}
   <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
     <div></div>

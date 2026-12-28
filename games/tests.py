@@ -129,6 +129,30 @@ class TestPlay(TestCase):
                                        initial_fen=CASTLE_960, fen=CASTLE_960)
         self.assertIn("e1g1", play.legal_moves(standard.board))
 
+    def test_chess960_castling_by_moving_the_king(self, delay):
+        # The king next to its rook, as in Chess960 #143 (NRQNKRBB) once the pieces in between have moved
+        fen = "4k3/8/8/8/8/8/8/1R2KR2 w KQ - 0 1"
+        for king_move, rook_square, castling in (("e1g1", chess.F1, "e1f1"), ("e1c1", chess.D1, "e1b1")):
+            game = create_game(white=self.user, black=self.user, created_by=self.user, variant=Variant.CHESS960,
+                               initial_fen=fen, fen=fen)
+            self.assertEqual(play.castling_aliases(game.board), {"e1g1": "e1f1", "e1c1": "e1b1"})
+            self.assertIn(king_move, play.legal_moves(game.board))
+            play_line(game, self.user, [king_move])
+            move = game.moves.get()
+            self.assertEqual(move.uci, castling, "the move is stored as the king taking its rook")
+            self.assertIn(move.san, ("O-O", "O-O-O"))
+            board = game.board
+            self.assertEqual(board.piece_at(chess.square(chess.square_file(chess.parse_square(king_move[2:])), 0)),
+                             chess.Piece(chess.KING, chess.WHITE))
+            self.assertEqual(board.piece_at(rook_square), chess.Piece(chess.ROOK, chess.WHITE))
+
+    def test_chess960_castling_alias_never_hides_a_king_step(self, delay):
+        # With the king on f1, g1 is an ordinary step of the king, so castling only goes by taking the rook
+        board = chess.Board("4k3/8/8/8/8/8/8/5K1R w K - 0 1", chess960=True)
+        self.assertEqual(play.castling_aliases(board), {})
+        self.assertIn("f1h1", play.legal_moves(board))
+        self.assertEqual(play.castling_aliases(chess.Board()), {}, "standard chess castles with the king already")
+
     def test_resign_solo_game(self, delay):
         game = play.start_solo_game(self.user)
         play_line(game, self.user, ["e2e4"])
@@ -171,7 +195,7 @@ class TestPlay(TestCase):
                          (Status.FINISHED, Result.WHITE, Termination.TIMEOUT))
         self.assertEqual(game.finished_at, deadline)
         self.assertEqual(game.moves.count(), 1)
-        self.assertEqual(game_stats(game.white).won, 1)
+        self.assertEqual(game_stats(game.white).played, 0, "Black never made a move, so the game never started")
 
     def test_late_resignation_changes_nothing(self, delay):
         game = play.start_friend_game(self.user, self.friend)
@@ -405,10 +429,13 @@ class TestStats(TestCase):
         self.user = User.objects.create_user("player")
         self.friend = User.objects.create_user("friend")
 
-    def finish(self, white, black, result: str) -> None:
-        create_game(white=white, black=black, created_by=white, initial_fen=chess.STARTING_FEN,
-                            fen=chess.STARTING_FEN, status=Status.FINISHED, result=result,
-                            termination=Termination.RESIGNATION, finished_at=timezone.now())
+    def finish(self, white, black, result: str, moves: int = 2) -> None:
+        game = create_game(white=white, black=black, created_by=white, initial_fen=chess.STARTING_FEN,
+                           fen=chess.STARTING_FEN, status=Status.FINISHED, result=result,
+                           termination=Termination.RESIGNATION, finished_at=timezone.now())
+        for ply, (uci, san) in enumerate([("e2e4", "e4"), ("e7e5", "e5")][:moves], start=1):
+            Move.objects.create(game=game, ply=ply, uci=uci, san=san, fen_after=chess.STARTING_FEN,
+                                played_by=white if ply % 2 else black)
 
     def test_win_rate_and_streak(self):
         self.finish(self.user, self.friend, Result.WHITE)  # won
@@ -417,6 +444,8 @@ class TestStats(TestCase):
         self.finish(self.user, self.user, Result.BLACK)  # solo games don't count
         self.finish(self.user, self.friend, Result.WHITE)  # won
         self.finish(self.user, self.friend, Result.DRAW)  # a draw ends a streak
+        self.finish(self.friend, self.user, Result.WHITE, moves=0)  # games that never started don't count,
+        self.finish(self.user, self.friend, Result.BLACK, moves=1)  # nor end a streak
         self.finish(self.user, self.friend, Result.WHITE)  # won
         create_game(white=self.user, black=self.friend, created_by=self.user,
                             initial_fen=chess.STARTING_FEN, fen=chess.STARTING_FEN)  # still going
@@ -438,11 +467,32 @@ class TestAnalysisLabels(TestCase):
                 {"uci": "g2g4", "san": "g4", "cp": -30, "mate": None},
                 {"uci": "f2f3", "san": "f3", "cp": -200, "mate": None},
             ],
-        })
+        }, "white", "white")
         self.assertEqual([(row["san"], row["label"], row["score"]) for row in rows], [
-            ("e4", "best", "+0.60"), ("d4", "better", "+0.45"), ("c4", "similar", "+0.20"),
-            ("a3", "played", "+0.10"), ("g4", "worse", "-0.30"), ("f3", "mistake", "-2.00"),
-        ])
+            ("a3", "played", "+0.10"), ("e4", "best", "+0.60"), ("d4", "better", "+0.45"),
+            ("c4", "similar", "+0.20"), ("g4", "worse", "-0.30"), ("f3", "mistake", "-2.00"),
+        ], "the move played comes first, whatever its score")
+
+    def test_scores_keep_the_perspective_of_the_board(self):
+        # 5... Bf7 of a game: Black is worse in every line, and worse still after the move played
+        bf7 = {
+            "played": {"uci": "g8f7", "san": "Bf7", "cp": -304, "mate": None},
+            "lines": [
+                {"uci": "c7c6", "san": "c6", "cp": -206, "mate": None},
+                {"uci": "b8b7", "san": "Rb7", "cp": -239, "mate": None},
+                {"uci": "c7c5", "san": "c5", "cp": -275, "mate": None},
+            ],
+        }
+        rows = analysis.candidates(bf7, "black", "white")
+        self.assertEqual([(row["san"], row["label"], row["score"]) for row in rows], [
+            ("Bf7", "played", "+3.04"), ("c6", "best", "+2.06"), ("Rb7", "better", "+2.39"),
+            ("c5", "similar", "+2.75"),
+        ], "seen from White, Black's moves turn around")
+        rows = analysis.candidates(bf7, "black", "black")
+        self.assertEqual([row["score"] for row in rows], ["-3.04", "-2.06", "-2.39", "-2.75"])
+        ne3 = {"played": {"uci": "c1e3", "san": "Ne3", "cp": 199, "mate": None}, "lines": []}
+        self.assertEqual(analysis.candidates(ne3, "white", "black")[0]["score"], "-1.99",
+                         "seen from Black, White's moves turn around")
 
     def test_mates(self):
         rows = analysis.candidates({
@@ -453,13 +503,16 @@ class TestAnalysisLabels(TestCase):
                 {"uci": "b1b2", "san": "Rb2", "cp": 400, "mate": None},
                 {"uci": "c1c2", "san": "Rc2", "cp": None, "mate": -2},
             ],
-        })
+        }, "white", "white")
         self.assertEqual([(row["label"], row["score"]) for row in rows], [
-            ("best", "M1"), ("played", "M3"), ("mistake", "+4.00"), ("mistake", "-M2"),
+            ("played", "M3"), ("best", "M1"), ("mistake", "+4.00"), ("mistake", "-M2"),
         ])
+        black = {"played": {"uci": "a8a7", "san": "Ra7", "cp": None, "mate": 2}, "lines": []}
+        self.assertEqual(analysis.candidates(black, "black", "white")[0]["score"], "-M2", "White gets mated in 2")
+        self.assertEqual(analysis.candidates(black, "black", "black")[0]["score"], "M2", "Black mates in 2")
 
     def test_no_analysis_yet(self):
-        self.assertEqual(analysis.candidates(None), [])
+        self.assertEqual(analysis.candidates(None, "white", "white"), [])
 
 
 @skipUnless(Path(settings.STOCKFISH_PATH).exists(), "Stockfish is not installed: run invoke games.install-engine")
@@ -479,7 +532,7 @@ class TestStockfish(TestCase):
         self.assertEqual(len(result["lines"]), analysis.LINES)
         self.assertEqual(result["played"]["uci"], "a2a3")
         self.assertIsNotNone(result["played"]["cp"])
-        self.assertEqual(sum(row["label"] == "played" for row in analysis.candidates(result)), 1)
+        self.assertEqual(sum(row["label"] == "played" for row in analysis.candidates(result, move.color, "white")), 1)
 
 
 @patch("games.tasks.analyse_move.delay")
@@ -530,6 +583,28 @@ class TestViews(TestCase):
         self.assertNotContains(response, "Standard chess")
         squares = re.findall(r'data-square="([a-h][1-8])"', response.content.decode())
         self.assertEqual((squares[0], squares[-1]), ("a8", "h1"), "White is at the bottom")
+
+    def test_game_page_checks_for_updates(self, delay):
+        friend = User.objects.create_user("friend")
+        game = play.start_friend_game(self.user, friend)
+        if game.white_id == self.user.pk:  # make it the friend's turn
+            play_line(game, self.user, ["e2e4"])
+        url = f"/en/games/{game.pk}/"
+        response = self.client.get(url)
+        version = re.search(r'\?since=([\w-]+)"', response.content.decode()).group(1)
+        self.assertContains(response, 'hx-trigger="every 10s [!document.hidden]"')
+        response = self.client.get(f"{url}?since={version}", headers={"HX-Request": "true"})
+        self.assertEqual(response.status_code, 204, "nothing changed, so nothing to send")
+        play_line(game, friend, ["e7e5" if game.turn == "black" else "e2e4"])
+        response = self.client.get(f"{url}?since={version}", headers={"HX-Request": "true"})
+        self.assertContains(response, 'id="game"')
+        self.assertContains(response, 'data-phase="move"', msg_prefix="the opponent moved, so it's our turn")
+        play.resign(game, friend)
+        response = self.client.get(f"{url}?since={version}", headers={"HX-Request": "true"})
+        self.assertContains(response, "resignation")
+        self.assertNotContains(response, "every 10s", msg_prefix="finished games stop checking")
+        solo = play.start_solo_game(self.user)
+        self.assertNotContains(self.client.get(f"/en/games/{solo.pk}/"), "every 10s")
 
     def test_step_through_a_game_in_progress(self, delay):
         game = play.start_solo_game(self.user)

@@ -78,11 +78,34 @@ def start_friend_game(challenger, friend, variant: str = Variant.STANDARD, chess
     return _start_game(white, black, challenger, variant, chess960_number, deadline=timezone.now() + RESPONSE_TIME)
 
 
+def castling_aliases(board: chess.Board) -> dict[str, str]:
+    """
+    Castling in Chess960 is written as the king taking its own rook, but players expect to castle by moving the king
+    to where it ends up as well, like in standard chess. This maps such king moves to the castling move they stand for.
+    A king that already stands on its destination, or could step there anyway, only castles by taking its rook.
+    """
+    if not board.chess960:
+        return {}
+    moves = {board.uci(move) for move in board.legal_moves}
+    aliases = {}
+    for move in board.legal_moves:
+        if not board.is_castling(move):
+            continue
+        rank = chess.square_rank(move.from_square)
+        kingside = chess.square_file(move.to_square) > chess.square_file(move.from_square)
+        destination = chess.square(chess.FILE_NAMES.index("g" if kingside else "c"), rank)
+        alias = chess.square_name(move.from_square) + chess.square_name(destination)
+        if destination != move.from_square and alias not in moves:
+            aliases[alias] = board.uci(move)
+    return aliases
+
+
 def legal_moves(board: chess.Board) -> list[str]:
     """
-    The legal moves in UCI. Castling in Chess960 is written as the king taking its own rook.
+    The legal moves in UCI, which the board offers to players. Castling in Chess960 shows up twice: as the king taking
+    its own rook, and as the king moving to where it ends up (see castling_aliases).
     """
-    return [board.uci(move) for move in board.legal_moves]
+    return [board.uci(move) for move in board.legal_moves] + list(castling_aliases(board))
 
 
 def _finish(game: Game, result: str, termination: str, finished_at=None) -> None:
@@ -126,7 +149,7 @@ def play_move(game: Game, user, uci: str) -> Outcome:
             return Outcome.NOT_YOUR_TURN
         board = locked.board
         try:
-            move = board.parse_uci(uci)
+            move = board.parse_uci(castling_aliases(board).get(uci, uci))
         except ValueError:
             return Outcome.ILLEGAL
         san, notation = board.san(move), board.uci(move)

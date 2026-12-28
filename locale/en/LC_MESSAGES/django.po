@@ -467,7 +467,7 @@ msgid "games.review.start"
 msgstr "The starting position. Step forward to see what Stockfish thinks of every move."
 
 msgid "games.review.intro"
-msgstr "Stockfish's best moves here, compared with the move played:"
+msgstr "Stockfish's best moves here, compared with the move played."
 
 msgid "games.review.played"
 msgstr "played"
@@ -576,3 +576,9 @@ msgstr "It's your move against %(username)s (game %(number)s)"
 
 msgid "games.mail.reminder.body"
 msgstr "Hi %(player)s,\n\n%(username)s is waiting for your move in game %(number)s. You have %(time_left)s left: without a move before %(deadline)s (UTC) you lose the game."
+
+msgid "games.review.viewpoint.white"
+msgstr "Scores are from White's side: + is good for White."
+
+msgid "games.review.viewpoint.black"
+msgstr "Scores are from Black's side: + is good for Black."

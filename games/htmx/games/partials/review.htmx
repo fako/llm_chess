@@ -27,7 +27,10 @@
         {{ selected.move_number }}{{ '.' if selected.color == 'white' else '…' }} {{ selected.san }}
       </h2>
       {% if candidates %}
-        <p class="text-sm text-muted">{{ _("games.review.intro") }}</p>
+        <p class="text-sm text-muted">
+          {{ _("games.review.intro") }}
+          {{ _("games.review.viewpoint.white") if viewpoint == 'white' else _("games.review.viewpoint.black") }}
+        </p>
         <ul class="space-y-1.5">
           {% for candidate in candidates %}
             <li class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 {{ label_classes[candidate.label] }}">

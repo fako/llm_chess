@@ -58,7 +58,6 @@
             <label class="card flex cursor-pointer items-center gap-2 p-3 has-[:checked]:border-walnut has-[:checked]:ring-2 has-[:checked]:ring-walnut/30">
               <input type="radio" name="perspective" value="{{ value }}" {% if perspective == value %}checked{% endif %}
                      class="accent-walnut">
-              <span class="inline-block h-3 w-3 rounded-full border border-ink/40 {{ 'bg-white' if value == 'white' else 'bg-ink' }}"></span>
               {{ label }}
             </label>
           {% endfor %}

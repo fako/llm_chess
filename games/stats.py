@@ -1,11 +1,15 @@
 """
-Results of users against other people. Solo games never count.
+Results of users against other people. Solo games never count, and neither do games that never started: games that
+ended before both players made a move, like when somebody never answered an invitation they accepted.
 """
 from dataclasses import dataclass
 
-from django.db.models import F
+from django.db.models import Count, F
 
 from games.models import Color, Game
+
+
+STARTED_AFTER = 2  # moves, so both players made one
 
 
 @dataclass
@@ -17,6 +21,7 @@ class GameStats:
 
 def game_stats(user) -> GameStats:
     games = Game.objects.finished(user).exclude(white=F("black")).filter(white__isnull=False, black__isnull=False) \
+        .alias(move_count=Count("moves")).filter(move_count__gte=STARTED_AFTER) \
         .order_by("finished_at").only("white_id", "black_id", "result")
     stats = GameStats()
     streak = 0

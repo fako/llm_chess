@@ -467,7 +467,7 @@ msgid "games.review.start"
 msgstr "De beginopstelling. Stap vooruit om te zien wat Stockfish van elke zet vindt."
 
 msgid "games.review.intro"
-msgstr "De beste zetten volgens Stockfish, vergeleken met de gespeelde zet:"
+msgstr "De beste zetten volgens Stockfish, vergeleken met de gespeelde zet."
 
 msgid "games.review.played"
 msgstr "gespeeld"
@@ -576,3 +576,9 @@ msgstr "Jij bent aan zet tegen %(username)s (partij %(number)s)"
 
 msgid "games.mail.reminder.body"
 msgstr "Hoi %(player)s,\n\n%(username)s wacht op je zet in partij %(number)s. Je hebt nog %(time_left)s: zonder zet voor %(deadline)s (UTC) verlies je de partij."
+
+msgid "games.review.viewpoint.white"
+msgstr "Scores zijn vanuit wit gezien: + is goed voor wit."
+
+msgid "games.review.viewpoint.black"
+msgstr "Scores zijn vanuit zwart gezien: + is goed voor zwart."

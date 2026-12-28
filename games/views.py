@@ -10,7 +10,7 @@ import chess
 
 from games import analysis, invitations, play
 from games.forms import ChallengeForm, SoloGameForm
-from games.models import Color, Game, Invitation
+from games.models import Color, Game, Invitation, color_name
 
 
 # Games are about the players in them, so every page needs an account and only players may open a game. The exception is
@@ -189,6 +189,13 @@ def game_list(request: HttpRequest, kind: str) -> HttpResponse:
     return render(request, "games/list.htmx", {"kind": kind, "games": games, "invitations": open_invitations})
 
 
+def _version(game: Game, move_count: int) -> str:
+    """
+    Changes whenever a game changes for its players: with a move, or when it ends.
+    """
+    return f"{move_count}-{game.status}"
+
+
 def _render_game(request: HttpRequest, game: Game, error: str | None = None, latest: bool = False) -> HttpResponse:
     """
     The game at the move of the ply parameter. Players can only make a move while they look at the latest position.
@@ -211,12 +218,18 @@ def _render_game(request: HttpRequest, game: Game, error: str | None = None, lat
         "last_ply": len(moves),
         "move_rows": _move_rows(moves),
         "error": error,
+        "version": _version(game, len(moves)),
     })
 
 
 @login_required
 def game(request: HttpRequest, pk) -> HttpResponse:
-    return _render_game(request, _get_game(request, pk))
+    current = _get_game(request, pk)
+    # The page of a game against somebody else asks regularly whether the game changed. Nothing changes on the page
+    # as long as it didn't: htmx leaves the page alone on 204.
+    if request.htmx and request.GET.get("since") == _version(current, current.moves.count()):
+        return HttpResponse(status=204)
+    return _render_game(request, current)
 
 
 ERRORS = {
@@ -259,14 +272,17 @@ def review(request: HttpRequest, pk) -> HttpResponse:
     ply = _ply(request, len(moves))
     board = _board_at(current, moves, ply)
     selected = moves[ply - 1] if ply else None
+    orientation = _orientation(current, request.user)
+    viewpoint = color_name(orientation)  # scores are good or bad for the side at the bottom of the board
     template = "games/partials/review.htmx" if request.htmx else "games/review.htmx"
     return render(request, template, {
         "game": current,
         "ply": ply,
         "last_ply": len(moves),
         "selected": selected,
-        "candidates": analysis.candidates(selected.analysis) if selected else [],
-        "squares": _squares(board, _orientation(current, request.user), None,
+        "viewpoint": viewpoint,
+        "candidates": analysis.candidates(selected.analysis, selected.color, viewpoint) if selected else [],
+        "squares": _squares(board, orientation, None,
                             board.peek() if board.move_stack else None),
         "move_rows": _move_rows(moves),
     })
