@@ -64,6 +64,16 @@ def absolute_url(request, path: str) -> str:
     return f"{scheme}://{request.get_host()}{path}"
 
 
+def display_name(username: str) -> str:
+    """
+    Usernames on pages start with a capital, keeping the rest as people typed it. A username that is an email address
+    stays as it is.
+    """
+    if "@" in username:
+        return username
+    return username[:1].upper() + username[1:]
+
+
 def environment(**options):
     options["loader"] = HtmxLoader()
     options.setdefault("autoescape", True)
@@ -74,6 +84,7 @@ def environment(**options):
     # A literal percent sign in a message has to be written as %% because of this.
     env.install_gettext_callables(translation.gettext, translation.ngettext, newstyle=True,
                                   pgettext=translation.pgettext, npgettext=translation.npgettext)
+    env.filters["display_name"] = display_name
     env.globals["static"] = staticfiles_storage.url
     env.globals["url"] = reverse
     env.globals["absolute_url"] = absolute_url

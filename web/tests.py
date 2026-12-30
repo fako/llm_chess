@@ -4,9 +4,10 @@ from pathlib import Path
 
 from django.conf import settings
 from django.template import engines
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from accounts.models import User
+from web.jinja2 import display_name
 
 
 APPS = ["web", "accounts", "puzzles", "games"]
@@ -94,3 +95,14 @@ class TestTranslations(TestCase):
         self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "nl"
         response = self.client.post("/language/", {"language": "nl", "next": "/en/accounts/login/"})
         self.assertRedirects(response, "/nl/accounts/login/", fetch_redirect_response=False)
+
+
+class TestDisplayName(SimpleTestCase):
+
+    def test_usernames_start_with_a_capital(self):
+        self.assertEqual(display_name("fako"), "Fako")
+        self.assertEqual(display_name("mcAllister"), "McAllister", "the rest stays as typed")
+        self.assertEqual(display_name(""), "")
+
+    def test_email_addresses_stay_as_they_are(self):
+        self.assertEqual(display_name("fako@example.com"), "fako@example.com")

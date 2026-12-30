@@ -29,7 +29,7 @@
     {% if draw_offer and draw_offer.comment %}
       <blockquote class="mt-2 whitespace-pre-line rounded-lg bg-sage/15 px-3 py-2 text-sm text-ink">
         {{- draw_offer.comment -}}
-        <div class="mt-1 text-xs text-muted">— {{ draw_offer.offered_by.get_username() }}</div>
+        <div class="mt-1 text-xs text-muted">— {{ draw_offer.offered_by.get_username()|display_name }}</div>
       </blockquote>
     {% endif %}
   </div>

@@ -1,5 +1,5 @@
 {% extends "base.htmx" %}
-{% set challenger = invitation.created_by.get_username() %}
+{% set challenger = invitation.created_by.get_username()|display_name %}
 {% set heading = _("games.invitation.title", username=challenger) %}
 {% block title %}{{ heading }} · {{ _("site.name") }}{% endblock %}
 {% block preview_title %}{{ heading }}{% endblock %}

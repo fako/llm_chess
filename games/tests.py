@@ -337,7 +337,7 @@ class TestInvitations(TestCase):
 
         self.client.force_login(self.friend)
         response = self.client.get(link)
-        self.assertContains(response, "player challenges you to a game of chess")
+        self.assertContains(response, "Player challenges you to a game of chess")
         self.assertFalse(Game.objects.exists(), "opening the link is not enough")
         response = self.client.post(link)
         game = Game.objects.get()
@@ -345,13 +345,13 @@ class TestInvitations(TestCase):
         self.assertEqual({game.white, game.black}, {self.user, self.friend})
         self.assertEqual((game.created_by, game.variant), (self.user, Variant.CHESS960))
         self.assertIsNotNone(game.chess960_number)
-        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "player (game 1)")
+        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "Player (game 1)")
         self.assertRedirects(self.client.get(link), f"/en/games/{game.pk}/", msg_prefix="the link leads to the game")
         self.assertRedirects(self.client.post(link), link, target_status_code=302)
         self.assertEqual(Game.objects.count(), 1)
 
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "friend (game 1)")
+        self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "Friend (game 1)")
         self.assertRedirects(self.client.get(link), f"/en/games/{game.pk}/")
         self.assertNotContains(self.client.get("/en/games/waiting/"), "Invited")
         self.client.force_login(User.objects.create_user("stranger"))
@@ -379,7 +379,7 @@ class TestInvitations(TestCase):
         self.assertIn(link, mail.outbox[0].body)
         self.client.logout()
         response = self.client.get(link)
-        self.assertContains(response, "player daagt je uit voor een partij schaak")
+        self.assertContains(response, "Player daagt je uit voor een partij schaak")
         back = quote(link, safe="")
         for page in ("signup", "login"):
             self.assertContains(response, f'href="/nl/accounts/{page}/?next={back}"', count=2,
@@ -661,7 +661,7 @@ class TestViews(TestCase):
         Game.objects.filter(pk=game.pk).update(deadline=timezone.now() + timedelta(days=2, hours=5))
         for path in (f"/en/games/{game.pk}/", "/en/games/waiting/"):
             response = self.client.get(path)
-            self.assertContains(response, "friend (game 1)")
+            self.assertContains(response, "Friend (game 1)")
             self.assertContains(response, "2\xa0days left")
         Game.objects.filter(pk=game.pk).update(deadline=timezone.now())
         self.assertContains(self.client.get(f"/en/games/{game.pk}/"), "Black won · out of time",

@@ -21,12 +21,12 @@
 {# Games are named after the opponent of the user who looks at them. Solo games only have a number. #}
 {% macro game_title(game, user) -%}
   {%- if game.is_solo %}{{ _("games.game.title", number=game.number) }}
-  {%- else %}{{ _("games.game.title_opponent", username=game.opponent(user).get_username(), number=game.number) }}{% endif -%}
+  {%- else %}{{ _("games.game.title_opponent", username=game.opponent(user).get_username()|display_name, number=game.number) }}{% endif -%}
 {%- endmacro %}
 
 {# Who plays, and the variant when it isn't standard chess #}
 {% macro game_info(game) -%}
-  {%- if game.is_solo %}{{ _("games.game.solo") }}{% else %}{{ game.white.get_username() }} – {{ game.black.get_username() }}{% endif -%}
+  {%- if game.is_solo %}{{ _("games.game.solo") }}{% else %}{{ game.white.get_username()|display_name }} – {{ game.black.get_username()|display_name }}{% endif -%}
   {%- if game.is_chess960 %} · {{ _("games.variant.chess960", number=game.chess960_number) }}{% endif -%}
 {%- endmacro %}
 
