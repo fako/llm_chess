@@ -15,5 +15,8 @@ urlpatterns = [
     path("<uuid:pk>/", views.game, name="game"),
     path("<uuid:pk>/move/", views.move, name="move"),
     path("<uuid:pk>/resign/", views.resign, name="resign"),
+    path("<uuid:pk>/draw/", views.offer_draw, name="offer_draw"),
+    path("<uuid:pk>/draw/answer/", views.answer_draw, name="answer_draw"),
+    path("<uuid:pk>/draw/end/", views.end_in_draw, name="end_in_draw"),
     path("<uuid:pk>/review/", views.review, name="review"),
 ]

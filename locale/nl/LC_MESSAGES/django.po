@@ -582,3 +582,57 @@ msgstr "Scores zijn vanuit wit gezien: + is goed voor wit."
 
 msgid "games.review.viewpoint.black"
 msgstr "Scores zijn vanuit zwart gezien: + is goed voor zwart."
+
+msgid "games.game.offer_draw"
+msgstr "Remise aanbieden"
+
+msgid "games.game.draw_request"
+msgstr "Remiseverzoek"
+
+msgid "games.game.draw_offered"
+msgstr "Remise aangeboden"
+
+msgid "games.game.error.answer_draw_first"
+msgstr "Neem eerst het remiseverzoek aan of wijs het af."
+
+msgid "games.draw.title"
+msgstr "Remise aanbieden"
+
+msgid "games.draw.intro"
+msgstr "Je tegenstander kan het aannemen, dan eindigt de partij in remise, of afwijzen en doorspelen."
+
+msgid "games.draw.comment"
+msgstr "Toelichting (optioneel)"
+
+msgid "games.draw.cancel"
+msgstr "Annuleren"
+
+msgid "games.draw.confirm"
+msgstr "Remise aanbieden"
+
+msgid "games.draw.accept"
+msgstr "Remise aannemen"
+
+msgid "games.draw.reject"
+msgstr "Remise afwijzen"
+
+msgid "games.termination.agreement"
+msgstr "in onderling overleg"
+
+msgid "games.mail.draw_rejected.subject"
+msgstr "%(username)s speelt door (partij %(number)s)"
+
+msgid "games.mail.draw_rejected.body"
+msgstr "Hoi %(player)s,\n\n%(username)s heeft je remiseaanbod in partij %(number)s afgewezen. De partij gaat verder."
+
+msgid "games.game.end_draw"
+msgstr "Als remise beëindigen"
+
+msgid "games.game.claim_draw"
+msgstr "Remise claimen"
+
+msgid "games.termination.threefold_repetition"
+msgstr "drievoudige herhaling"
+
+msgid "games.termination.fifty_moves"
+msgstr "50-zettenregel"

@@ -6,7 +6,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext
 
 from accounts.mail import public_url
-from games.models import Game, Invitation
+from games.models import DrawOffer, Game, Invitation
 
 
 def send_invitation(invitation: Invitation, fallback_url: str) -> None:
@@ -47,6 +47,25 @@ def send_reminder(game: Game) -> None:
         parts.append(gettext("accounts.mail.closing"))
         send_mail(
             subject=gettext("games.mail.reminder.subject") % values,
+            message="\n\n".join(parts) + "\n",
+            from_email=None,
+            recipient_list=[player.email],
+        )
+
+
+def send_draw_rejected(offer: DrawOffer) -> None:
+    """
+    Tells the player who offered a draw that the opponent wants to play on, in the language the player last used.
+    """
+    player, game = offer.offered_by, offer.game
+    with translation.override(player.language or settings.LANGUAGE_CODE):
+        values = {"username": game.opponent(player).get_username(), "number": game.number}
+        parts = [gettext("games.mail.draw_rejected.body") % {**values, "player": player.get_username()}]
+        if settings.PUBLIC_URL:
+            parts.append(public_url(reverse("games:game", kwargs={"pk": game.pk}), ""))
+        parts.append(gettext("accounts.mail.closing"))
+        send_mail(
+            subject=gettext("games.mail.draw_rejected.subject") % values,
             message="\n\n".join(parts) + "\n",
             from_email=None,
             recipient_list=[player.email],

@@ -4,8 +4,8 @@ from smtplib import SMTPException
 
 from celery import shared_task
 
-from games import analysis, play, reminders
-from games.models import Game, Move
+from games import analysis, mail, play, reminders
+from games.models import DrawOffer, Game, Move
 
 
 logger = logging.getLogger(__name__)
@@ -48,3 +48,10 @@ def send_reminders() -> None:
 @shared_task(ignore_result=True, autoretry_for=(SMTPException, OSError), retry_backoff=60, max_retries=5)
 def send_reminder(game_id: str, deadline: str) -> None:
     reminders.remind(game_id, datetime.fromisoformat(deadline))
+
+
+@shared_task(ignore_result=True, autoretry_for=(SMTPException, OSError), retry_backoff=60, max_retries=5)
+def send_draw_rejected(offer_id: int) -> None:
+    offer = DrawOffer.objects.select_related("game__white", "game__black", "offered_by").filter(pk=offer_id).first()
+    if offer is not None and offer.offered_by.email:
+        mail.send_draw_rejected(offer)

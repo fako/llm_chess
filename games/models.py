@@ -37,8 +37,8 @@ class Result(models.TextChoices):
 
 class Termination(models.TextChoices):
     """
-    How a game ended. All but resignation and timeout follow from the position, as python-chess's Board.outcome()
-    detects them.
+    How a game ended. Board.outcome() of python-chess detects the endings that follow from the position by themselves.
+    Players end games by resigning, running out of time, agreeing to a draw, or claiming one (see play.claimable_draw).
     """
     CHECKMATE = "checkmate", "Checkmate"
     STALEMATE = "stalemate", "Stalemate"
@@ -47,6 +47,9 @@ class Termination(models.TextChoices):
     FIVEFOLD_REPETITION = "fivefold_repetition", "Fivefold repetition"
     RESIGNATION = "resignation", "Resignation"
     TIMEOUT = "timeout", "Timeout"
+    AGREEMENT = "agreement", "Agreement"
+    THREEFOLD_REPETITION = "threefold_repetition", "Threefold repetition"
+    FIFTY_MOVES = "fifty_moves", "50-move rule"
 
 
 def color_name(color: chess.Color) -> str:
@@ -239,6 +242,38 @@ class Invitation(models.Model):
     @property
     def is_open(self) -> bool:
         return self.game_id is None and self.created_at > timezone.now() - RESPONSE_TIME
+
+
+class DrawOfferQuerySet(models.QuerySet):
+
+    def open(self) -> "DrawOfferQuerySet":
+        return self.filter(answered_at__isnull=True)
+
+
+class DrawOffer(models.Model):
+    """
+    A player asking the opponent to end the game in a draw. The opponent has to accept or reject it before they can
+    move again. A game has at most one open offer at a time.
+    """
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="draw_offers")
+    offered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="draw_offers")
+    comment = models.TextField(blank=True, max_length=500)
+    ply = models.PositiveSmallIntegerField(help_text="The number of moves made when the draw was offered.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    accepted = models.BooleanField(null=True, blank=True, help_text="Empty while the opponent hasn't answered.")
+
+    objects = DrawOfferQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["game"], condition=models.Q(answered_at__isnull=True),
+                                    name="one_open_draw_offer_per_game"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Draw offer of {self.offered_by} in {self.game}"
 
 
 class Move(models.Model):

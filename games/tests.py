@@ -716,3 +716,108 @@ class TestViews(TestCase):
         self.assertContains(response, "Longest win streak")
         self.assertContains(response, "Chess Fun")
         self.assertContains(response, 'href="/en/games/"')
+
+
+@override_settings(PUBLIC_URL="https://chess.example.com")
+@patch("games.tasks.analyse_move.delay")
+class TestDrawOffers(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user("player", email="player@example.com", password="secret-password")
+        self.friend = User.objects.create_user("friend", email="friend@example.com", password="secret-password")
+        board = chess.Board()
+        self.game = create_game(white=self.user, black=self.friend, created_by=self.user, initial_fen=board.fen(),
+                                fen=board.fen(), deadline=timezone.now() + RESPONSE_TIME)
+        self.url = f"/en/games/{self.game.pk}/"
+
+    def post(self, user, path: str, data: dict) -> "HttpResponse":
+        self.client.force_login(user)
+        with patch("games.tasks.send_draw_rejected.delay", side_effect=tasks.send_draw_rejected), \
+                self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.url + path, data, headers={"HX-Request": "true"})
+
+    def test_offer_and_reject(self, delay):
+        play_line(self.game, self.user, ["e2e4"])
+        response = self.post(self.user, "draw/", {"comment": "  Equal position, shall we?  "})
+        self.assertContains(response, "Draw requested")
+        self.assertNotContains(response, "Request draw", msg_prefix="one request at a time")
+        offer = self.game.draw_offers.get()
+        self.assertEqual((offer.comment, offer.ply), ("Equal position, shall we?", 1))
+
+        self.client.force_login(self.friend)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Draw request")
+        self.assertContains(response, "Equal position, shall we?")
+        self.assertContains(response, 'value="accept"')
+        self.assertContains(response, 'data-phase="wait"', msg_prefix="answer before moving")
+        self.assertNotContains(response, 'data-step="previous"', msg_prefix="answer instead of stepping through the game")
+        self.assertEqual(play.play_move(self.game, self.friend, "e7e5"), play.Outcome.ANSWER_DRAW_FIRST)
+        self.assertIsNone(play.answer_draw(self.game, self.user, accept=True), "nobody answers their own offer")
+
+        User.objects.filter(pk=self.user.pk).update(language="nl")
+        response = self.post(self.friend, "draw/answer/", {"answer": "reject"})
+        self.assertContains(response, 'data-phase="move"')
+        self.assertNotContains(response, "Draw request")
+        offer.refresh_from_db()
+        self.assertIs(offer.accepted, False)
+        email, = mail.outbox
+        self.assertEqual(email.to, ["player@example.com"])
+        self.assertEqual(email.subject, "friend speelt door (partij 1)")
+        self.assertIn(f"https://chess.example.com/nl/games/{self.game.pk}/", email.body)
+
+        self.assertFalse(play.can_offer_draw(self.game, self.user), "not again before another move")
+        self.assertTrue(play.can_offer_draw(self.game, self.friend))
+        play_line(self.game, self.friend, ["e7e5"])
+        self.assertTrue(play.can_offer_draw(self.game, self.user))
+
+    def test_offer_and_accept(self, delay):
+        play_line(self.game, self.user, ["e2e4"])
+        play_line(self.game, self.friend, ["e7e5"])
+        self.post(self.friend, "draw/", {"comment": ""})
+        response = self.post(self.user, "draw/answer/", {"answer": "accept"})
+        self.assertContains(response, "Draw · by agreement")
+        self.game.refresh_from_db()
+        self.assertEqual((self.game.status, self.game.result, self.game.termination),
+                         (Status.FINISHED, Result.DRAW, Termination.AGREEMENT))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual((game_stats(self.user).played, game_stats(self.user).won), (1, 0))
+
+    def test_the_opponent_sees_the_offer_come_in(self, delay):
+        self.client.force_login(self.friend)
+        version = re.search(r'\?since=([\w-]+)"', self.client.get(self.url).content.decode()).group(1)
+        play.offer_draw(self.game, self.user, "Draw?")
+        self.client.force_login(self.friend)
+        response = self.client.get(f"{self.url}?since={version}", headers={"HX-Request": "true"})
+        self.assertContains(response, "Draw?")
+
+    def test_who_may_offer(self, delay):
+        stranger = User.objects.create_user("stranger")
+        self.assertIsNone(play.offer_draw(self.game, stranger))
+        solo = play.start_solo_game(self.user)
+        self.assertIsNone(play.offer_draw(solo, self.user), "no draws against yourself")
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(f"/en/games/{solo.pk}/"), "Request draw")
+        play.resign(self.game, self.friend)
+        self.assertIsNone(play.offer_draw(self.game, self.user), "the game is over")
+
+    def test_end_a_solo_game_as_draw(self, delay):
+        solo = play.start_solo_game(self.user)
+        play_line(solo, self.user, ["e2e4"])
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(f"/en/games/{solo.pk}/"), "End as draw")
+        response = self.client.post(f"/en/games/{solo.pk}/draw/end/", headers={"HX-Request": "true"})
+        self.assertContains(response, "Draw · by agreement")
+        self.assertFalse(play.end_in_draw(self.game, self.user), "games against others need a reason to claim")
+
+    def test_claim_a_threefold_repetition(self, delay):
+        shuffle = ["g1f3", "g8f6", "f3g1", "f6g8"]
+        for color, uci in zip("wbwb" * 2, shuffle * 2):
+            self.assertFalse(play.end_in_draw(self.game, self.user if color == "w" else self.friend))
+            play_line(self.game, self.user if color == "w" else self.friend, [uci])
+        self.client.force_login(self.friend)
+        self.assertNotContains(self.client.get(self.url), "Claim draw", msg_prefix="only the player to move claims")
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.url), "Claim draw")
+        response = self.client.post(f"{self.url}draw/end/", headers={"HX-Request": "true"})
+        self.assertContains(response, "Draw · threefold repetition")
+        self.assertEqual(Game.objects.get(pk=self.game.pk).termination, Termination.THREEFOLD_REPETITION)

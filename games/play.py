@@ -1,5 +1,5 @@
 """
-Runs games: starting them, playing moves, resigning and running out of time. The database is the referee: every change locks the game row,
+Runs games: starting them, playing moves, offering draws, resigning and running out of time. The database is the referee: every change locks the game row,
 so double clicks or two open tabs can't make two moves for the same turn.
 
 Stockfish has no say in how a game goes. Every move gets analysed in the background after it is saved (see tasks.py).
@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.utils import timezone
 
-from games.models import RESPONSE_TIME, Color, Game, Move, Result, Status, Termination, Variant, color_name
+from games.models import RESPONSE_TIME, Color, DrawOffer, Game, Move, Result, Status, Termination, Variant, color_name
 
 
 class Outcome(Enum):
@@ -20,6 +20,7 @@ class Outcome(Enum):
     ILLEGAL = "illegal"
     NOT_YOUR_TURN = "not_your_turn"
     FINISHED = "finished"
+    ANSWER_DRAW_FIRST = "answer_draw_first"
 
 
 TERMINATIONS = {
@@ -147,6 +148,9 @@ def play_move(game: Game, user, uci: str) -> Outcome:
             return Outcome.FINISHED
         if not locked.is_to_move(user):
             return Outcome.NOT_YOUR_TURN
+        offer = open_draw_offer(locked)
+        if offer is not None and offer.offered_by_id != user.pk:
+            return Outcome.ANSWER_DRAW_FIRST
         board = locked.board
         try:
             move = board.parse_uci(castling_aliases(board).get(uci, uci))
@@ -184,6 +188,97 @@ def resign(game: Game, user) -> bool:
         else:
             loser = Color.WHITE if locked.white_id == user.pk else Color.BLACK
         _finish(locked, Result.BLACK if loser == Color.WHITE else Result.WHITE, Termination.RESIGNATION)
+        locked.save()
+    game.refresh_from_db()
+    return True
+
+
+def open_draw_offer(game: Game) -> DrawOffer | None:
+    """
+    The draw offer of an active game that still waits for an answer.
+    """
+    if not game.is_active:
+        return None
+    return game.draw_offers.open().select_related("offered_by").first()
+
+
+def can_offer_draw(game: Game, user, offer: DrawOffer | None = None) -> bool:
+    """
+    Players of a game against somebody else may offer a draw when no offer is open. After a rejection the same player
+    waits for a move before asking again, so nobody gets asked twice about the same position.
+    """
+    if not game.is_active or game.is_solo or not game.is_player(user):
+        return False
+    if (offer or open_draw_offer(game)) is not None:
+        return False
+    return not game.draw_offers.filter(offered_by=user, accepted=False, ply=game.moves.count()).exists()
+
+
+def offer_draw(game: Game, user, comment: str = "") -> DrawOffer | None:
+    end_if_overdue(game)
+    with transaction.atomic():
+        locked = Game.objects.select_for_update().get(pk=game.pk)
+        if not can_offer_draw(locked, user):
+            return None
+        offer = DrawOffer.objects.create(game=locked, offered_by=user, comment=comment.strip()[:500],
+                                         ply=locked.moves.count())
+        locked.save(update_fields=["updated_at"])
+    game.refresh_from_db()
+    return offer
+
+
+def answer_draw(game: Game, user, accept: bool) -> DrawOffer | None:
+    """
+    The opponent of the player who offered a draw accepts it, which ends the game, or rejects it, which the player
+    who offered hears about by email.
+    """
+    from games.tasks import send_draw_rejected
+
+    end_if_overdue(game)
+    with transaction.atomic():
+        locked = Game.objects.select_for_update().get(pk=game.pk)
+        offer = open_draw_offer(locked)
+        if offer is None or not locked.is_player(user) or offer.offered_by_id == user.pk:
+            return None
+        offer.answered_at = timezone.now()
+        offer.accepted = accept
+        offer.save(update_fields=["answered_at", "accepted"])
+        if accept:
+            _finish(locked, Result.DRAW, Termination.AGREEMENT)
+        locked.save()
+        if not accept:
+            transaction.on_commit(lambda: send_draw_rejected.delay(offer.pk))
+    game.refresh_from_db()
+    return offer
+
+
+def claimable_draw(board: chess.Board) -> str | None:
+    """
+    The draw the player to move may claim in the position on the board: when it occurred for the third time, or after
+    50 moves of both sides without a capture or a pawn move. The 75-move rule and fivefold repetition end the game by
+    themselves (see play_move).
+    """
+    if board.is_repetition(3):
+        return Termination.THREEFOLD_REPETITION
+    if board.is_fifty_moves():
+        return Termination.FIFTY_MOVES
+    return None
+
+
+def end_in_draw(game: Game, user) -> bool:
+    """
+    Ends a game in a draw without asking anybody: a solo game whenever its player wants, and any game when the player to
+    move has a draw to claim.
+    """
+    end_if_overdue(game)
+    with transaction.atomic():
+        locked = Game.objects.select_for_update().get(pk=game.pk)
+        if not locked.is_to_move(user):  # which a solo player always is
+            return False
+        termination = claimable_draw(locked.board)
+        if termination is None and not locked.is_solo:
+            return False
+        _finish(locked, Result.DRAW, termination or Termination.AGREEMENT)
         locked.save()
     game.refresh_from_db()
     return True

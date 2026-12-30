@@ -17,13 +17,21 @@
         <span class="mr-1 inline-block h-3 w-3 rounded-full border border-ink/40 align-[-1px]
                      {{ 'bg-white' if game.turn == 'white' else 'bg-ink' }}"></span>
         {{- _("games.game.white_to_move") if game.turn == 'white' else _("games.game.black_to_move") -}}
-        {%- if is_check %} · {{ _("games.game.check") }}{% endif %}
+        {%- if answer_draw %} · <strong class="font-medium text-ink">{{ _("games.game.draw_request") }}</strong>
+        {%- elif draw_offer %} · {{ _("games.game.draw_offered") }}
+        {%- elif is_check %} · {{ _("games.game.check") }}{% endif %}
         {%- if not is_to_move %} · {{ _("games.game.waiting") }}{% endif %}
         {%- if game.deadline %} · {{ _("games.game.time_left", time=game.time_left) }}{% endif %}
       {% else %}
         {{ result_text(game) }}
       {% endif %}
     </p>
+    {% if draw_offer and draw_offer.comment %}
+      <blockquote class="mt-2 whitespace-pre-line rounded-lg bg-sage/15 px-3 py-2 text-sm text-ink">
+        {{- draw_offer.comment -}}
+        <div class="mt-1 text-xs text-muted">— {{ draw_offer.offered_by.get_username() }}</div>
+      </blockquote>
+    {% endif %}
   </div>
 
   {% if error %}
@@ -41,7 +49,18 @@
   {# The step buttons in the middle, the menu on the right, and an empty column on the left to keep them centred #}
   <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
     <div></div>
-    {{ steps(game_url, "game", ply, last_ply) }}
+    {% if answer_draw %}
+      {# The opponent offered a draw: answering comes before stepping through the game or moving #}
+      {% set answer_url = url('games:answer_draw', kwargs={'pk': game.pk}) %}
+      <form method="post" action="{{ answer_url }}" hx-post="{{ answer_url }}" hx-target="#game" hx-swap="outerHTML"
+            class="flex items-center justify-center gap-1.5">
+        {{ csrf_input }}
+        <button name="answer" value="reject" class="btn-secondary btn-sm">{{ _("games.draw.reject") }}</button>
+        <button name="answer" value="accept" class="btn-primary btn-sm">{{ _("games.draw.accept") }}</button>
+      </form>
+    {% else %}
+      {{ steps(game_url, "game", ply, last_ply) }}
+    {% endif %}
     <div class="flex justify-end">
       {% if game.is_active %}
         <details class="menu relative">
@@ -52,6 +71,21 @@
                     onclick="this.closest('details').removeAttribute('open'); document.getElementById('resign-dialog').showModal()">
               {{ _("games.game.resign") }}
             </button>
+            {% if game.is_solo or can_claim_draw %}
+              {% set end_url = url('games:end_in_draw', kwargs={'pk': game.pk}) %}
+              <form method="post" action="{{ end_url }}" hx-post="{{ end_url }}" hx-target="#game" hx-swap="outerHTML">
+                {{ csrf_input }}
+                <button class="block w-full px-4 py-3 text-left hover:bg-paper">
+                  {{ _("games.game.end_draw") if game.is_solo else _("games.game.claim_draw") }}
+                </button>
+              </form>
+            {% endif %}
+            {% if can_offer_draw %}
+              <button type="button" class="block w-full px-4 py-3 text-left hover:bg-paper"
+                      onclick="this.closest('details').removeAttribute('open'); document.getElementById('draw-dialog').showModal()">
+                {{ _("games.game.offer_draw") }}
+              </button>
+            {% endif %}
           </div>
         </details>
       {% endif %}

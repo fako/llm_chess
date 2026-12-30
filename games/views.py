@@ -194,11 +194,11 @@ def game_list(request: HttpRequest, kind: str) -> HttpResponse:
     return render(request, "games/list.htmx", {"kind": kind, "games": games, "invitations": open_invitations})
 
 
-def _version(game: Game, move_count: int) -> str:
+def _version(game: Game, move_count: int, offer) -> str:
     """
-    Changes whenever a game changes for its players: with a move, or when it ends.
+    Changes whenever a game changes for its players: with a move, a draw offer or its answer, or when it ends.
     """
-    return f"{move_count}-{game.status}"
+    return f"{move_count}-{game.status}-{offer.pk if offer else ''}"
 
 
 def _render_game(request: HttpRequest, game: Game, error: str | None = None, latest: bool = False) -> HttpResponse:
@@ -206,10 +206,13 @@ def _render_game(request: HttpRequest, game: Game, error: str | None = None, lat
     The game at the move of the ply parameter. Players can only make a move while they look at the latest position.
     """
     moves = list(game.moves.order_by("ply"))
-    ply = len(moves) if latest else _ply(request, len(moves))
+    offer = play.open_draw_offer(game)
+    # A draw offer needs an answer before anything else, about the current position
+    answer_draw = offer is not None and offer.offered_by_id != request.user.pk
+    ply = len(moves) if latest or answer_draw else _ply(request, len(moves))
     board = _board_at(game, moves, ply)
     is_latest = ply == len(moves)
-    can_move = is_latest and game.is_to_move(request.user)
+    can_move = is_latest and game.is_to_move(request.user) and not answer_draw
     template = "games/partials/game.htmx" if request.htmx else "games/game.htmx"
     return render(request, template, {
         "game": game,
@@ -223,7 +226,11 @@ def _render_game(request: HttpRequest, game: Game, error: str | None = None, lat
         "last_ply": len(moves),
         "move_rows": _move_rows(moves),
         "error": error,
-        "version": _version(game, len(moves)),
+        "version": _version(game, len(moves), offer),
+        "draw_offer": offer,
+        "answer_draw": answer_draw,
+        "can_offer_draw": play.can_offer_draw(game, request.user, offer),
+        "can_claim_draw": can_move and not game.is_solo and play.claimable_draw(board) is not None,
     })
 
 
@@ -232,7 +239,8 @@ def game(request: HttpRequest, pk) -> HttpResponse:
     current = _get_game(request, pk)
     # The page of a game against somebody else asks regularly whether the game changed. Nothing changes on the page
     # as long as it didn't: htmx leaves the page alone on 204.
-    if request.htmx and request.GET.get("since") == _version(current, current.moves.count()):
+    if request.htmx and request.GET.get("since") == _version(current, current.moves.count(),
+                                                             play.open_draw_offer(current)):
         return HttpResponse(status=204)
     return _render_game(request, current)
 
@@ -241,6 +249,7 @@ ERRORS = {
     play.Outcome.ILLEGAL: "games.game.error.illegal",
     play.Outcome.NOT_YOUR_TURN: "games.game.error.not_your_turn",
     play.Outcome.FINISHED: "games.game.error.finished",
+    play.Outcome.ANSWER_DRAW_FIRST: "games.game.error.answer_draw_first",
 }
 
 
@@ -260,6 +269,37 @@ def move(request: HttpRequest, pk) -> HttpResponse:
 def resign(request: HttpRequest, pk) -> HttpResponse:
     current = _get_game(request, pk)
     play.resign(current, request.user)
+    if not request.htmx:
+        return redirect("games:game", pk=pk)
+    return _render_game(request, current, latest=True)
+
+
+@login_required
+@require_POST
+def offer_draw(request: HttpRequest, pk) -> HttpResponse:
+    current = _get_game(request, pk)
+    play.offer_draw(current, request.user, request.POST.get("comment", ""))
+    _remember_language(request)  # the answer comes by email
+    if not request.htmx:
+        return redirect("games:game", pk=pk)
+    return _render_game(request, current, latest=True)
+
+
+@login_required
+@require_POST
+def answer_draw(request: HttpRequest, pk) -> HttpResponse:
+    current = _get_game(request, pk)
+    play.answer_draw(current, request.user, accept=request.POST.get("answer") == "accept")
+    if not request.htmx:
+        return redirect("games:game", pk=pk)
+    return _render_game(request, current, latest=True)
+
+
+@login_required
+@require_POST
+def end_in_draw(request: HttpRequest, pk) -> HttpResponse:
+    current = _get_game(request, pk)
+    play.end_in_draw(current, request.user)
     if not request.htmx:
         return redirect("games:game", pk=pk)
     return _render_game(request, current, latest=True)

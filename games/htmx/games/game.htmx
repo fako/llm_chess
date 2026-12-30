@@ -22,4 +22,25 @@
       </form>
     </div>
   </dialog>
+
+  {% if not game.is_solo %}
+    <dialog id="draw-dialog" class="card w-[calc(100%-2rem)] max-w-sm p-5 text-ink backdrop:bg-ink/40"
+            aria-labelledby="draw-dialog-title">
+      <h2 id="draw-dialog-title" class="font-serif text-xl">{{ _("games.draw.title") }}</h2>
+      <p class="mt-2 text-muted">{{ _("games.draw.intro") }}</p>
+      <form id="draw-form" method="post" action="{{ url('games:offer_draw', kwargs={'pk': game.pk}) }}"
+            hx-post="{{ url('games:offer_draw', kwargs={'pk': game.pk}) }}" hx-target="#game" hx-swap="outerHTML"
+            hx-on::before-request="this.closest('dialog').close()" hx-on::after-request="this.reset()" class="mt-4">
+        {{ csrf_input }}
+        <label for="draw-comment" class="text-sm font-medium">{{ _("games.draw.comment") }}</label>
+        <textarea id="draw-comment" name="comment" rows="3" maxlength="500" class="field mt-1"></textarea>
+      </form>
+      <div class="mt-5 grid grid-cols-2 gap-2">
+        <form method="dialog">
+          <button class="btn-secondary w-full">{{ _("games.draw.cancel") }}</button>
+        </form>
+        <button form="draw-form" class="btn-primary w-full">{{ _("games.draw.confirm") }}</button>
+      </div>
+    </dialog>
+  {% endif %}
 {% endblock %}

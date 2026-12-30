@@ -582,3 +582,57 @@ msgstr "Scores are from White's side: + is good for White."
 
 msgid "games.review.viewpoint.black"
 msgstr "Scores are from Black's side: + is good for Black."
+
+msgid "games.game.offer_draw"
+msgstr "Request draw"
+
+msgid "games.game.draw_request"
+msgstr "Draw request"
+
+msgid "games.game.draw_offered"
+msgstr "Draw requested"
+
+msgid "games.game.error.answer_draw_first"
+msgstr "Accept or reject the draw request first."
+
+msgid "games.draw.title"
+msgstr "Request a draw"
+
+msgid "games.draw.intro"
+msgstr "Your opponent can accept, which ends the game in a draw, or reject and play on."
+
+msgid "games.draw.comment"
+msgstr "Comment (optional)"
+
+msgid "games.draw.cancel"
+msgstr "Cancel"
+
+msgid "games.draw.confirm"
+msgstr "Request draw"
+
+msgid "games.draw.accept"
+msgstr "Accept draw"
+
+msgid "games.draw.reject"
+msgstr "Reject draw"
+
+msgid "games.termination.agreement"
+msgstr "by agreement"
+
+msgid "games.mail.draw_rejected.subject"
+msgstr "%(username)s wants to play on (game %(number)s)"
+
+msgid "games.mail.draw_rejected.body"
+msgstr "Hi %(player)s,\n\n%(username)s rejected your draw request in game %(number)s. The game goes on."
+
+msgid "games.game.end_draw"
+msgstr "End as draw"
+
+msgid "games.game.claim_draw"
+msgstr "Claim draw"
+
+msgid "games.termination.threefold_repetition"
+msgstr "threefold repetition"
+
+msgid "games.termination.fifty_moves"
+msgstr "50-move rule"
