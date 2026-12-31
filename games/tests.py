@@ -268,7 +268,7 @@ class TestReminders(TestCase):
         self.run_schedule(self.NOON)
         email, = mail.outbox
         self.assertEqual(email.to, [game.white.email], "White is to move")
-        self.assertEqual(email.subject, f"Jij bent aan zet tegen {game.black.username} (partij 1)")
+        self.assertEqual(email.subject, f"Jij bent aan zet tegen {game.black.username.capitalize()} (partij 1)")
         self.assertIn(f"https://chess.example.com/nl/games/{game.pk}/", email.body)
         self.assertIn("18\xa0uur", email.body)
         self.assertIn("11 januari 2027 06:00 (UTC)", email.body)
@@ -328,7 +328,7 @@ class TestInvitations(TestCase):
         self.assertRegex(self.client.get("/en/games/").content.decode(), r"Waiting for your opponent</span>\s*<span[^>]*>1<")
         email, = mail.outbox
         self.assertEqual(email.to, ["friend@example.com"])
-        self.assertEqual(email.subject, "player challenges you to a game of chess")
+        self.assertEqual(email.subject, "Player challenges you to a game of chess")
         self.assertIn("(Chess960)", email.body)
         link = re.search(r"https://chess\.example\.com(/en/games/invitations/\S+)", email.body)[1]
         self.assertContains(self.client.get(link), "The game starts once friend@example.com accepts")
@@ -762,7 +762,7 @@ class TestDrawOffers(TestCase):
         self.assertIs(offer.accepted, False)
         email, = mail.outbox
         self.assertEqual(email.to, ["player@example.com"])
-        self.assertEqual(email.subject, "friend speelt door (partij 1)")
+        self.assertEqual(email.subject, "Friend speelt door (partij 1)")
         self.assertIn(f"https://chess.example.com/nl/games/{self.game.pk}/", email.body)
 
         self.assertFalse(play.can_offer_draw(self.game, self.user), "not again before another move")

@@ -6,6 +6,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext
 
 from accounts.mail import public_url
+from accounts.names import display_name
 from games.models import DrawOffer, Game, Invitation
 
 
@@ -13,7 +14,7 @@ def send_invitation(invitation: Invitation, fallback_url: str) -> None:
     """
     Invites somebody in the language of the challenger, because we don't know theirs.
     """
-    challenger = invitation.created_by.get_username()
+    challenger = display_name(invitation.created_by.get_username())
     path = reverse("games:invitation", kwargs={"pk": invitation.pk})
     body = gettext("games.mail.invitation.body") % {
         "username": challenger,
@@ -35,10 +36,10 @@ def send_reminder(game: Game) -> None:
     """
     player = game.player(game.turn)
     with translation.override(player.language or settings.LANGUAGE_CODE):
-        values = {"username": game.opponent(player).get_username(), "number": game.number}
+        values = {"username": display_name(game.opponent(player).get_username()), "number": game.number}
         parts = [gettext("games.mail.reminder.body") % {
             **values,
-            "player": player.get_username(),
+            "player": display_name(player.get_username()),
             "time_left": game.time_left,
             "deadline": date_format(game.deadline.astimezone(timezone.get_default_timezone()), "DATETIME_FORMAT"),
         }]
@@ -59,8 +60,8 @@ def send_draw_rejected(offer: DrawOffer) -> None:
     """
     player, game = offer.offered_by, offer.game
     with translation.override(player.language or settings.LANGUAGE_CODE):
-        values = {"username": game.opponent(player).get_username(), "number": game.number}
-        parts = [gettext("games.mail.draw_rejected.body") % {**values, "player": player.get_username()}]
+        values = {"username": display_name(game.opponent(player).get_username()), "number": game.number}
+        parts = [gettext("games.mail.draw_rejected.body") % {**values, "player": display_name(player.get_username())}]
         if settings.PUBLIC_URL:
             parts.append(public_url(reverse("games:game", kwargs={"pk": game.pk}), ""))
         parts.append(gettext("accounts.mail.closing"))

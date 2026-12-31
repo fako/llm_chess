@@ -7,7 +7,7 @@ from django.template import engines
 from django.test import SimpleTestCase, TestCase
 
 from accounts.models import User
-from web.jinja2 import display_name
+from accounts.names import display_name
 
 
 APPS = ["web", "accounts", "puzzles", "games"]

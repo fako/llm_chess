@@ -11,6 +11,8 @@ from django.utils import translation
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
+from accounts.names import display_name
+
 
 class HtmxLoader(FileSystemLoader):
     """
@@ -62,16 +64,6 @@ def absolute_url(request, path: str) -> str:
     """
     scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
     return f"{scheme}://{request.get_host()}{path}"
-
-
-def display_name(username: str) -> str:
-    """
-    Usernames on pages start with a capital, keeping the rest as people typed it. A username that is an email address
-    stays as it is.
-    """
-    if "@" in username:
-        return username
-    return username[:1].upper() + username[1:]
 
 
 def environment(**options):
